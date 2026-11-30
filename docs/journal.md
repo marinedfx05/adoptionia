@@ -150,7 +150,6 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Objectif de la charte (70 %) non atteint : à retravailler au Sprint 3 (exemples dans le prompt, définitions plus nettes entre Desire et Reinforcement).
 - Verbatims classés : 447/447 avec le prompt v2. Répartition : [none …, Ability …, Desire …, Awareness …, Reinforcement …, Knowledge …].
 - Base ChromaDB : [~860] morceaux de verbatims avec leur étape ADKAR, 5 sections du guide.
-- Score rubric des 10 plans : [X,X]/5 (pertinent [..], actionnable [..], fondé [..]), notés par Florian, Alexandre et Sasha.
 
 **Problème rencontré + solution :**
 - `KeyError: 'JEDHA_AI_BASE_URL'` : `rag/llm.py` exigeait l'adresse Jedha → rendue optionnelle (`os.environ.get`).
@@ -161,3 +160,43 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Limite à assumer : le jeu de test a été pré-annoté par un LLM puis corrigé à la main ; l'accord entre deux humains (étape 2.4) n'a pas été mesuré.
 
 **Preuve :** `docs/img/j5_mlflow.png`, `docs/img/j5_mlflow_v1_v2.png` (branche `23-evaluation`), `eval/results_v1.csv`, `eval/results_v2.csv`, `eval/plans_a_noter.md`, `eval/rubric.csv`, PR #48, #49, #50, #51
+
+
+## J7 — 27/11 et 30/11/2026
+
+**Fait :**
+- Marine : infrastructure de production créée avec Terraform (`terraform apply`, 8 ressources : bucket S3 privé, rôle IAM, pare-feu, clé SSH, serveur EC2), puis 2e `apply` sans changement (PR #54). Jeton GitHub en lecture seule pour le serveur, première connexion SSH, ajout des clés et des IP de l'équipe, accès Session Manager pour Sasha. Diagramme d'architecture physique (PR #62).
+- Florian : Docker terminé et testé (`docker compose up --build`, les 3 pages OK, PR #51) ; planification CRON de l'ETL sur le serveur (issue #32).
+- Sasha : installation de l'application sur le serveur (code, `.env` sans clé AWS, `docker compose build`, données de production, application lancée en continu) ; correctif Terraform pour installer buildx au premier démarrage (PR #76).
+- Alexandre : script du pipeline complet `etl/run_pipeline.sh` (collecte → nettoyage → classification → indexation, arrêt à la première erreur, PR #61) et lecture S3 en parallèle ; diagramme d'architecture logique.
+
+**Choix + pourquoi :**
+- Infrastructure décrite en Terraform : tout est recréable à l'identique, et un 2e `apply` ne change rien (idempotence, capture `j7_terraform_no_changes.png`).
+- Aucune clé AWS sur le serveur : il utilise son rôle IAM, limité à notre seul bucket. Le `.env` du serveur ne contient que la clé du LLM.
+- Pare-feu minimal : interface Streamlit (8501) ouverte à tous ; API (8000) joignable seulement depuis le serveur ; SSH (22) seulement depuis les IP de l'équipe. Ces IP sont dans `infra/team.auto.tfvars`, qui n'est pas envoyé sur GitHub (`*.tfvars` dans le `.gitignore`) car ce sont des adresses personnelles.
+- Session Manager (AWS Systems Manager) en plus de SSH : accès au serveur sans port ouvert ni IP à autoriser, pour une connexion dont l'IP change tous les jours.
+- `lifecycle { ignore_changes = [ami] }` : une nouvelle image Amazon Linux ne doit pas provoquer la destruction et la recréation du serveur.
+- `terraform.tfstate` reste uniquement sur le Mac de Marine, jamais sur GitHub (il décrit toute l'infrastructure).
+- Le pipeline s'arrête à la première erreur et l'écrit dans `logs/etl.log` : CRON et les futures alertes peuvent s'appuyer sur ce journal.
+
+**Chiffres :**
+- Serveur : EC2 t3.small, 30 Go de disque, IP publique 13.53.235.169, application sur http://13.53.235.169:8501.
+- `terraform apply` : 8 ressources créées ; 2e `apply` : 0 changement.
+- Pipeline (test sur le bucket dev) : 11 nouveaux commentaires, 469 verbatims propres et classés, 912 morceaux indexés ; relance sans nouveauté en 38 s (70 s avant la lecture S3 en parallèle, qui passe de 30 s à 4 s). 19 tests pytest OK.
+
+**Problème rencontré + solution :**
+- `not a valid CIDR block` : l'IP collée était en IPv6 (avec un `%` ajouté par le terminal) → IPv4 récupérée dans la commande : `-var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"`.
+- `No configuration files` : Terraform lancé depuis la racine du projet → toujours depuis `infra/`.
+- Lundi matin, le `plan` voulait détruire et recréer le serveur (`1 to add, 1 to destroy`) car Amazon avait publié une nouvelle image → refusé, puis `lifecycle { ignore_changes = [ami] }` ajouté.
+- SSH bloqué pour Sasha et Florian : le pare-feu n'autorisait que l'IP de Marine → variable `team_ips` (fichier non versionné) ; pour Sasha, dont l'IP change chaque jour, accès par Session Manager.
+- Florian : `Connection closed` alors que sa clé était bonne → son Mac proposait d'autres clés avant la bonne ; solution : `ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia …`.
+- `docker compose build` refusé sur le serveur (`requires buildx`) : le paquet Docker d'Amazon Linux n'inclut pas buildx → installé à la main, puis ajouté au script de premier démarrage (PR #76).
+- Jeton GitHub visible en entier sur une capture d'écran → [révoqué et remplacé].
+- Commandes git et `ssh` tapées avec les repères `<num>` ou `<public_ip>` du guide → toujours remplacer par la vraie valeur, sans `< >`.
+
+**Rétrospective du Sprint 2 :**
+- Ce qui a marché : [ex. travail en relais à distance avec partage d'écran, relecture des PR avant fusion, captures prises au fur et à mesure].
+- Ce qui a coincé : [ex. accès au serveur à distance (IP, clés), commandes tapées sur le Mac au lieu du serveur].
+- Ce qu'on change pour le Sprint 3 : [ex. vérifier sur quelle machine on est avant chaque commande (`macbookpro` ou `ec2-user`), noter les chiffres au moment où on les obtient].
+
+**Preuve :** `docs/img/j6_terraform_plan.png`, `docs/img/j7_terraform_no_changes.png`, `docs/architecture_logique.png`, `docs/architecture_physique.png`, capture de l'application en 4G, `logs/etl.log` sur le serveur, PR #51, #54, #61, #62, #76
