@@ -82,6 +82,8 @@ def metrics(hours: int = 24):
         df = pd.read_json("logs/api.jsonl", lines=True)
     except (ValueError, FileNotFoundError):
         return {"requests": 0, "error_rate": 0, "latency_avg_ms": 0, "latency_p95_ms": 0, "par_route": {}}
+    if df.empty or "ts" not in df.columns:      # journal vide : pas de plantage
+        return {"requests": 0, "error_rate": 0, "latency_avg_ms": 0, "latency_p95_ms": 0, "par_route": {}}
     df = df[df["ts"] > time.time() - hours * 3600]
     req = df[df["latency_ms"].notna()] if "latency_ms" in df.columns else df.iloc[0:0]
     if len(req) == 0:
