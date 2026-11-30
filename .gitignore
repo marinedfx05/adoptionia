@@ -9,6 +9,7 @@ data
 logs/
 hf_cache/
 mlruns/
+mlflow.db
 *.pem
 .terraform/
 *.tfstate
