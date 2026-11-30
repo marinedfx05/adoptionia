@@ -162,6 +162,45 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 **Preuve :** `docs/img/j5_mlflow.png`, `docs/img/j5_mlflow_v1_v2.png` (branche `23-evaluation`), `eval/results_v1.csv`, `eval/results_v2.csv`, `eval/plans_a_noter.md`, `eval/rubric.csv`, PR #48, #49, #50, #51
 
 
+## J6 — 27/11/2026
+
+**Fait :**
+- Sasha : API FastAPI à 4 routes (`api/main.py`, PR #56) : `/health` (l'application répond), `/analyze` (classe un nouveau verbatim), `/stats` (frictions par étape et par thème pour le tableau de bord), `/action-plan` (plan d'action RAG). Documentation automatique sur `/docs`.
+- Alexandre : interface Streamlit à 3 pages pour le manager (`ui/app.py`, PR #57) : tableau de bord, plan d'action avec les verbatims utilisés, analyse d'un verbatim. Correction du graphique (ordre ADKAR, axes nommés) et captures des 3 pages (PR #58).
+- Florian : Dockerfile, `.dockerignore` et `docker-compose.yml` (PR #51, à terminer au J7) ; test Docker au tour 4 de l'étape 7.
+- Marine : fichiers Terraform de production (`infra/main.tf`, `infra/variables.tf`, PR #54) vérifiés avec `terraform plan`, sans `apply` ; envoi des 10 plans et de la grille de notation (PR #55) ; relecture et merge des PR #56 et #57, relecture de la PR #51.
+- Les quatre : test de bout en bout à distance, en relais sur Discord (Alexandre : collecte, nettoyage, classification → S3 ; Sasha puis Marine : indexation, API, interface sur leur propre Mac), vidéo de secours de la démo. Résultat : 460 verbatims propres et classés dans S3 (447 avant la nouvelle collecte).
+
+**Choix + pourquoi :**
+- Une API entre l'IA et l'interface : l'interface ne connaît que 4 adresses, on peut changer le LLM ou la base sans la toucher, et on pourra brancher d'autres outils plus tard.
+- Pydantic vérifie les entrées de l'API (texte de 10 à 3 000 caractères, étape ADKAR connue) : une mauvaise demande reçoit une erreur claire (400/422) au lieu de faire planter l'application.
+- L'interface affiche des données d'exemple et un avertissement si l'API ne répond pas : la démo ne s'arrête pas net.
+- Docker : la même application tourne à l'identique sur nos 4 Mac et sur le serveur. Les secrets restent dans `.env`, lu au lancement, jamais copié dans l'image. L'API n'est joignable que depuis la machine (`127.0.0.1:8000`), seule l'interface est publique (8501).
+- Terraform écrit aujourd'hui, appliqué demain : on vérifie à tête reposée la liste de ce qui sera créé (`plan`), et le serveur payant n'est allumé qu'au moment de s'en servir.
+- Sécurité de l'infrastructure : bucket S3 privé (accès public bloqué), serveur avec un rôle IAM limité à ce seul bucket (aucune clé AWS sur le serveur), SSH ouvert seulement depuis notre IP.
+- Test de bout en bout en relais : chacun·e lance sa partie sur son propre Mac, les données passent par le bucket S3 commun. Ça prouve aussi que l'application marche sur plusieurs machines.
+
+**Chiffres :**
+- Test de bout en bout : 460 verbatims propres et classés dans S3 après la nouvelle collecte (+13).
+- `/stats` (capture avant la nouvelle collecte) : 447 verbatims analysés, 226 frictions ; blocage principal **Ability** (89 frictions, 39 %), puis Desire 51, Awareness 47, Reinforcement 21, Knowledge 18.
+- Thèmes les plus fréquents : qualité du code produit par l'IA (7), peur de perdre son emploi (4), qualité et usage de l'IA (3), perte de plaisir au travail (3).
+- Plan d'action : 8 verbatims sources par plan 
+- `terraform plan` : 8 ressources à créer, 0 à modifier, 0 à supprimer.
+- Tests automatiques : 19 tests pytest OK.
+
+**Problème rencontré + solution :**
+- `terraform plan` refusé (`not a valid CIDR block`) : l'adresse IP collée était en IPv6, avec un `%` ajouté par le terminal → IPv4 récupérée directement dans la commande : `-var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"`.
+- Commandes git tapées sur une seule ligne, séparées par des virgules → une commande par ligne.
+- Nom de branche `<num>-terraform` refusé par le terminal : `<num>` était à remplacer par le numéro de l'issue (29).
+- PR #53 en double : son contenu était déjà sur `main` via la PR #50 (fichiers identiques) → fermée sans merge.
+- L'interface ne pouvait pas démarrer tant que `ui/app.py` n'était pas sur `main` → merge de la PR #57 avant le test de bout en bout.
+- Graphique du tableau de bord dans l'ordre alphabétique → remis dans l'ordre ADKAR (PR #58).
+- `data/` n'était plus ignoré par git depuis la PR #46 (seul `data/raw/` l'était) : la base ChromaDB locale risquait d'être poussée sur GitHub → `data/` remis dans le `.gitignore` (PR #..).
+
+**Preuve :** `docs/img/j6_api_docs.png`, `docs/img/j6_stats_before.png`, `docs/img/j6_stats_after.png`, `docs/img/j6_terraform_plan.png`, `docs/img/j6_dashboard.png`, `docs/img/j6_plan.png`, `docs/img/j6_analyse.png`, `docs/img/j6_demo.mov` (ou lien Google Drive), PR #51, #54, #55, #56, #57, #58
+
+
+
 ## J7 — 27/11 et 30/11/2026
 
 **Fait :**
@@ -201,39 +240,37 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 
 **Preuve :** `docs/img/j6_terraform_plan.png`, `docs/img/j7_terraform_no_changes.png`, `docs/architecture_logique.png`, `docs/architecture_physique.png`, capture de l'application en 4G, `logs/etl.log` sur le serveur, PR #51, #54, #61, #62, #76
 
-## J6 — 27/11/2026
+
+## J8 — 30/11/2026
 
 **Fait :**
-- Sasha : API FastAPI à 4 routes (`api/main.py`, PR #56) : `/health` (l'application répond), `/analyze` (classe un nouveau verbatim), `/stats` (frictions par étape et par thème pour le tableau de bord), `/action-plan` (plan d'action RAG). Documentation automatique sur `/docs`.
-- Alexandre : interface Streamlit à 3 pages pour le manager (`ui/app.py`, PR #57) : tableau de bord, plan d'action avec les verbatims utilisés, analyse d'un verbatim. Correction du graphique (ordre ADKAR, axes nommés) et captures des 3 pages (PR #58).
-- Florian : Dockerfile, `.dockerignore` et `docker-compose.yml` (PR #51, à terminer au J7) ; test Docker au tour 4 de l'étape 7.
-- Marine : fichiers Terraform de production (`infra/main.tf`, `infra/variables.tf`, PR #54) vérifiés avec `terraform plan`, sans `apply` ; envoi des 10 plans et de la grille de notation (PR #55) ; relecture et merge des PR #56 et #57, relecture de la PR #51.
-- Les quatre : test de bout en bout à distance, en relais sur Discord (Alexandre : collecte, nettoyage, classification → S3 ; Sasha puis Marine : indexation, API, interface sur leur propre Mac), vidéo de secours de la démo. Résultat : 460 verbatims propres et classés dans S3 (447 avant la nouvelle collecte).
+- Marine : journal de chaque requête (`monitoring/logger.py` + un « chronomètre » autour de chaque route de l'API, étape 3) et route `/metrics` qui calcule les chiffres de santé à partir de ce journal (étape 4.1) (PR #83).
+- Alexandre : serveur Discord, salon `#alertes` et webhook (étape 5) ; module d'alerte `monitoring/alerts.py`, contrôle de l'API toutes les 5 minutes `monitoring/healthcheck.sh`, et alerte en cas d'échec du pipeline dans `etl/run_pipeline.sh` (étape 6) (PR #82).
+- Sasha : page *Monitoring* dans l'interface (étape 4.2 : statut de l'API, requêtes sur 24 h, taux d'erreur, latence p95, temps médian par route, dans la PR #83) ; contrôle hebdomadaire de la qualité et de la dérive `monitoring/quality_check.py` (étape 7) : rejoue la classification sur les 90 verbatims annotés, compare la répartition ADKAR des 7 derniers jours aux 30 jours d'avant, mesure la part de réponses en erreur, enregistre le tout dans MLflow (expérience `adkar-monitoring`) et alerte sur Discord si ça se dégrade (PR #81).
+- Florian : Docker testé en local (PR #51, issue #28), CRON du pipeline posé sur le serveur, première exécution automatique réussie le 30/11 à 13:41 UTC ; déploiement de la surveillance sur le serveur et planification des contrôles (étape 8) : [à compléter].
 
 **Choix + pourquoi :**
-- Une API entre l'IA et l'interface : l'interface ne connaît que 4 adresses, on peut changer le LLM ou la base sans la toucher, et on pourra brancher d'autres outils plus tard.
-- Pydantic vérifie les entrées de l'API (texte de 10 à 3 000 caractères, étape ADKAR connue) : une mauvaise demande reçoit une erreur claire (400/422) au lieu de faire planter l'application.
-- L'interface affiche des données d'exemple et un avertissement si l'API ne répond pas : la démo ne s'arrête pas net.
-- Docker : la même application tourne à l'identique sur nos 4 Mac et sur le serveur. Les secrets restent dans `.env`, lu au lancement, jamais copié dans l'image. L'API n'est joignable que depuis la machine (`127.0.0.1:8000`), seule l'interface est publique (8501).
-- Terraform écrit aujourd'hui, appliqué demain : on vérifie à tête reposée la liste de ce qui sera créé (`plan`), et le serveur payant n'est allumé qu'au moment de s'en servir.
-- Sécurité de l'infrastructure : bucket S3 privé (accès public bloqué), serveur avec un rôle IAM limité à ce seul bucket (aucune clé AWS sur le serveur), SSH ouvert seulement depuis notre IP.
-- Test de bout en bout en relais : chacun·e lance sa partie sur son propre Mac, les données passent par le bucket S3 commun. Ça prouve aussi que l'application marche sur plusieurs machines.
+- Journal en JSON, une ligne par requête (route, statut, temps de réponse, heure) : lisible par un humain et calculable par un programme. **Aucun texte de verbatim** dans les logs : ils circulent plus que les données.
+- `/health` et `/metrics` ne sont pas journalisées : sinon, le contrôle des 5 minutes fausserait les chiffres.
+- Latence **p95** plutôt que moyenne : la moyenne cache les quelques utilisateurs qui attendent très longtemps.
+- Une seule source de chiffres (`/metrics`) pour la page Monitoring **et** pour les alertes : les deux affichent toujours la même chose.
+- Alertes sur Discord : gratuit, notification sur le téléphone des quatre. L'URL du webhook est un secret : uniquement dans les `.env`, jamais sur GitHub ni affichée par le code.
+- Contrôle de l'API **hors Docker**, sur le serveur lui-même : il doit fonctionner même quand l'application est arrêtée. Une seule alerte par panne (pas un message toutes les 5 minutes) et un message « ✅ API rétablie » au retour.
+- Pipeline : l'alerte est ajoutée **dans** le `trap` existant, car un 2e `trap ... ERR` aurait remplacé le premier et supprimé la ligne d'échec du journal.
+- Référence d'exactitude à 54 % (prompt v2 mesuré au J5, celui en production), et non la valeur d'exemple du guide (72 %).
+- « Réponses inutilisables » = seulement `error`. Le guide comptait aussi `none`, mais dans notre classifieur `none` est une réponse valide pour les textes hors sujet (53 des 90 textes du jeu de test) : l'indicateur aurait affiché environ 50 % sans signaler de vrai problème.
+- Seuils d'alerte : 10 % d'erreurs et 15 s de latence p95 (charte) ; −10 points d'exactitude et +15 points sur une étape ADKAR (raisonnables pour démarrer, à ajuster avec plus d'historique).
 
 **Chiffres :**
-- Test de bout en bout : 460 verbatims propres et classés dans S3 après la nouvelle collecte (+13).
-- `/stats` (capture avant la nouvelle collecte) : 447 verbatims analysés, 226 frictions ; blocage principal **Ability** (89 frictions, 39 %), puis Desire 51, Awareness 47, Reinforcement 21, Knowledge 18.
-- Thèmes les plus fréquents : qualité du code produit par l'IA (7), peur de perdre son emploi (4), qualité et usage de l'IA (3), perte de plaisir au travail (3).
-- Plan d'action : 8 verbatims sources par plan 
-- `terraform plan` : 8 ressources à créer, 0 à modifier, 0 à supprimer.
-- Tests automatiques : 19 tests pytest OK.
+- `/metrics` en local (premier test) : 6 requêtes, 0 % d'erreur, latence moyenne 188 ms, p95 834 ms ; `/stats` est la route la plus lente (environ 1,1 s, lecture S3).
+- Alertes : 15 scénarios testés sur une fausse API (API éteinte, erreurs 20 et 50 %, p95 16 et 20 s, `/metrics` absente, pipeline en échec…) : tous OK ; vrai message reçu dans `#alertes`.
+- Premier contrôle qualité (Mac, bucket de dev) : exactitude 44 % (référence 54 %, juste à la limite du seuil d'alerte), plus grand écart de répartition 10 %, réponses en erreur 0 %. Coût : environ 3 centimes pour 90 appels au LLM.
 
 **Problème rencontré + solution :**
-- `terraform plan` refusé (`not a valid CIDR block`) : l'adresse IP collée était en IPv6, avec un `%` ajouté par le terminal → IPv4 récupérée directement dans la commande : `-var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"`.
-- Commandes git tapées sur une seule ligne, séparées par des virgules → une commande par ligne.
-- Nom de branche `<num>-terraform` refusé par le terminal : `<num>` était à remplacer par le numéro de l'issue (29).
-- PR #53 en double : son contenu était déjà sur `main` via la PR #50 (fichiers identiques) → fermée sans merge.
-- L'interface ne pouvait pas démarrer tant que `ui/app.py` n'était pas sur `main` → merge de la PR #57 avant le test de bout en bout.
-- Graphique du tableau de bord dans l'ordre alphabétique → remis dans l'ordre ADKAR (PR #58).
-- `data/` n'était plus ignoré par git depuis la PR #46 (seul `data/raw/` l'était) : la base ChromaDB locale risquait d'être poussée sur GitHub → `data/` remis dans le `.gitignore` (PR #..).
+- L'exactitude baisse de 10 points au premier contrôle : bruit possible (90 textes, environ 1 point par verbatim, et le LLM n'est pas parfaitement déterministe même à `temperature=0`) ou changement du modèle derrière l'API. Le contrôle lancé sur le serveur (étape 8) sert de deuxième mesure.
+- `quality_check.py` dépend de `monitoring/alerts.py` (PR d'Alexandre) : testé avec une copie locale temporaire, puis PR #82 fusionnée **avant** la PR #81.
+- Sur le serveur, `docker compose run --rm` ne conserve pas les runs MLflow (`mlruns/` et `mlflow.db` ne sont pas montés en volume) : seul `logs/quality.log` garde l'historique. `mlflow.db` ajouté au `.gitignore`.
+- Modifications des logs commencées par erreur sur la branche du diagramme → nouvelle branche `63-logs-metriques` créée avant le commit (rien n'était encore commité).
+- Pour tester `POST /action-plan` dans `/docs`, l'étape par défaut (`"string"`) renvoie une erreur 400 : c'est la validation prévue, il faut une vraie étape ADKAR.
 
-**Preuve :** `docs/img/j6_api_docs.png`, `docs/img/j6_stats_before.png`, `docs/img/j6_stats_after.png`, `docs/img/j6_terraform_plan.png`, `docs/img/j6_dashboard.png`, `docs/img/j6_plan.png`, `docs/img/j6_analyse.png`, `docs/img/j6_demo.mov` (ou lien Google Drive), PR #51, #54, #55, #56, #57, #58
+**Preuve :** `docs/img/j8_monitoring.png`, `docs/img/j8_mlflow_quality.png`, capture de l'alerte Discord après `docker compose stop api`, `crontab -l` (3 lignes), PR #81, #82, #83
