@@ -6,7 +6,9 @@
 set -e
 cd "$(dirname "$0")/.."                    # se place à la racine du projet
 export PYTHONUNBUFFERED=1                  # messages écrits tout de suite dans le journal (pas en fin d'étape)
-trap 'echo "=== ÉCHEC du pipeline (ligne $LINENO) : $(date) ==="' ERR
+# En cas d'échec : une ligne dans le journal + une alerte Discord (un seul trap : un 2e remplacerait le 1er)
+trap 'L=$LINENO; echo "=== ÉCHEC du pipeline (ligne $L) : $(date) ==="
+      python -m monitoring.alerts "Pipeline ETL en échec (ligne $L), voir logs/etl.log"' ERR
 
 echo "=== Début du pipeline : $(date) ==="
 echo "--- 1/4 Collecte"        ; python etl/ingest.py 2           # nouvelles données (2 derniers jours)
