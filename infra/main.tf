@@ -41,6 +41,11 @@ resource "aws_iam_role_policy" "s3" {
   })
 }
 
+resource "aws_iam_role_policy_attachment" "ssm" { # accès console sans SSH (Session Manager)
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
 resource "aws_iam_instance_profile" "ec2" {
   name = "adoptionia-ec2-profile"
   role = aws_iam_role.ec2.name
@@ -54,7 +59,7 @@ resource "aws_security_group" "app" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["${var.my_ip}/32"]
+    cidr_blocks = concat(["${var.my_ip}/32"], [for ip in var.team_ips : "${ip}/32"])
   }
 
   ingress { # interface Streamlit : ouverte à tous
@@ -123,7 +128,7 @@ resource "aws_instance" "app" {
   # mais Terraform l'arrêterait puis le redémarrerait (nouvelle IP publique). On ignore donc ses changements
   # sur l'instance existante ; un serveur recréé (terraform destroy/apply) aura bien buildx.
   lifecycle {
-    ignore_changes = [user_data]
+        ignore_changes = [ami, user_data]   # ni une nouvelle image Amazon ni un changement du script de démarrage ne recréent le serveur
   }
 
   tags = {

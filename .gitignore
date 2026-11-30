@@ -14,3 +14,4 @@ mlruns/
 *.tfstate
 *.tfstate.backup
 .DS_Store
+*.tfvars
