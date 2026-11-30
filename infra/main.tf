@@ -41,6 +41,11 @@ resource "aws_iam_role_policy" "s3" {
   })
 }
 
+resource "aws_iam_role_policy_attachment" "ssm" { # accès console sans SSH (Session Manager)
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
 resource "aws_iam_instance_profile" "ec2" {
   name = "adoptionia-ec2-profile"
   role = aws_iam_role.ec2.name
@@ -54,7 +59,7 @@ resource "aws_security_group" "app" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["${var.my_ip}/32"]
+    cidr_blocks = concat(["${var.my_ip}/32"], [for ip in var.team_ips : "${ip}/32"])
   }
 
   ingress { # interface Streamlit : ouverte à tous
@@ -113,7 +118,18 @@ resource "aws_instance" "app" {
     mkdir -p /usr/local/lib/docker/cli-plugins
     curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
     chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    # buildx : "docker compose build" en a besoin, et le paquet docker d'Amazon Linux ne l'inclut pas
+    BUILDX_VER=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep -oP '"tag_name": "\K[^"]+')
+    curl -SL https://github.com/docker/buildx/releases/download/$BUILDX_VER/buildx-$BUILDX_VER.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
   EOF
+
+  # user_data ne tourne qu'au premier démarrage : le modifier ne changerait rien sur le serveur actuel,
+  # mais Terraform l'arrêterait puis le redémarrerait (nouvelle IP publique). On ignore donc ses changements
+  # sur l'instance existante ; un serveur recréé (terraform destroy/apply) aura bien buildx.
+  lifecycle {
+        ignore_changes = [ami, user_data]   # ni une nouvelle image Amazon ni un changement du script de démarrage ne recréent le serveur
+  }
 
   tags = {
     Name = "adoptionia"
