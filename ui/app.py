@@ -33,7 +33,7 @@ def call_api(method: str, route: str, timeout: int, **kwargs):
 
 
 st.set_page_config(page_title="Assistant ADKAR", layout="wide")
-page = st.sidebar.radio("Navigation", ["Tableau de bord", "Plan d'action", "Analyser un verbatim"])
+page = st.sidebar.radio("Navigation", ["Tableau de bord", "Plan d'action", "Analyser un verbatim", "Monitoring"])
 
 if page == "Tableau de bord":
     st.title("Où l'adoption de l'IA bloque-t-elle ?")
@@ -76,6 +76,21 @@ elif page == "Plan d'action":
             with st.expander(f"Voir les {len(r['sources'])} verbatims utilisés"):
                 for meta, extrait in zip(r["sources"], r["extraits"]):
                     st.markdown(f"**[{meta['verbatim_id']}]** {extrait}")
+
+elif page == "Monitoring":
+    st.title("Santé de l'application")
+    try:
+        ok = requests.get(f"{API}/health", timeout=5).json()["status"] == "ok"
+    except Exception:
+        ok = False
+    st.metric("API", "En ligne" if ok else "HORS LIGNE")
+    m = requests.get(f"{API}/metrics", timeout=10).json() if ok else {}
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Requêtes (24 h)", m.get("requests", 0))
+    c2.metric("Taux d'erreur", f"{m.get('error_rate', 0):.1%}")
+    c3.metric("Latence p95", f"{m.get('latency_p95_ms', 0) / 1000:.1f} s")
+    st.subheader("Temps de réponse médian par route (ms)")
+    st.bar_chart(pd.Series(m.get("par_route", {}), dtype=float))
 
 else:
     st.title("Analyser un verbatim")
