@@ -265,7 +265,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - `/metrics` en local (premier test) : 6 requêtes, 0 % d'erreur, latence moyenne 188 ms, p95 834 ms ; `/stats` est la route la plus lente (environ 1,1 s, lecture S3).
 - Alertes : 15 scénarios testés sur une fausse API (API éteinte, erreurs 20 et 50 %, p95 16 et 20 s, `/metrics` absente, pipeline en échec…) : tous OK ; vrai message reçu dans `#alertes`.
 - Premier contrôle qualité (Mac, bucket de dev) : exactitude 44 % (référence 54 %, juste à la limite du seuil d'alerte), plus grand écart de répartition 10 %, réponses en erreur 0 %. Coût : environ 3 centimes pour 90 appels au LLM.
-- Délai entre l'arrêt de l'API et la réception de l'alerte Discord : [1.12 min].
+- Délai entre l'arrêt de l'API et la réception de l'alerte Discord : 1min12s.
 
 **Problème rencontré + solution :**
 - L'exactitude baisse de 10 points au premier contrôle : bruit possible (90 textes, environ 1 point par verbatim, et le LLM n'est pas parfaitement déterministe même à `temperature=0`) ou changement du modèle derrière l'API. Le contrôle lancé sur le serveur (étape 8) sert de deuxième mesure.
@@ -273,6 +273,6 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Sur le serveur, `docker compose run --rm` ne conserve pas les runs MLflow (`mlruns/` et `mlflow.db` ne sont pas montés en volume) : seul `logs/quality.log` garde l'historique. `mlflow.db` ajouté au `.gitignore`.
 - Modifications des logs commencées par erreur sur la branche du diagramme → nouvelle branche `63-logs-metriques` créée avant le commit (rien n'était encore commité).
 - Pour tester `POST /action-plan` dans `/docs`, l'étape par défaut (`"string"`) renvoie une erreur 400 : c'est la validation prévue, il faut une vraie étape ADKAR.
-- /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #..), repéré par Florian lors du déploiement.
+- /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #86), repéré par Florian lors du déploiement.
 
 **Preuve :** `docs/img/j8_monitoring.png`, `docs/img/j8_mlflow_quality.png`, capture de l'alerte Discord après `docker compose stop api`, `crontab -l` (3 lignes), PR #81, #82, #83
