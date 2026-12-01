@@ -20,15 +20,6 @@ Quelles actions lancer cette semaine pour faire progresser l'adoption.
 LLM + RAG : nos données sont du texte libre et notre sortie est un texte rédigé ;
 le RAG oblige le modèle à s'appuyer sur nos données réelles plutôt que d'inventer.
 
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_DEFAULT_REGION=
-S3_BUCKET=
-LLM_API_KEY=
-LLM_MODEL=
-DISCORD_WEBHOOK=
-HASH_SALT=
-EMBEDDING_MODEL=
 
 ## Données
 - Source principale : commentaires Hacker News
@@ -38,9 +29,7 @@ EMBEDDING_MODEL=
     Volume : environ 5 400 commentaires bruts depuis 2023, dont environ 1 700 pertinents, plus environ 25 nouveaux commentaires pertinents par semaine.
     Couverture ADKAR : les 5 étapes sont présentes. Ability (la mise en pratique qui échoue) domine, Knowledge et Reinforcement sont plus rares.
     Licence et éthique : contenus publics. Les pseudos (author) sont supprimés à la transformation, et la source est citée.
-    Limites : public surtout composé de développeurs anglophones de la tech, plutôt critiques envers l'IA. Environ la moitié des commentaires collectés est hors sujet, donc la classification doit d'abord trier la pertinence. Les témoignages utiles sont surtout récents (2025-2026).
-- Source secondaire : Anthropic Interviewer (https://huggingface.co/datasets/Anthropic/AnthropicInterviewer), licence CC-BY. 1 250 entretiens de professionnels sur l'IA au travail, consentement public des participants. Format dialogue : on ne garde que les réponses des participants.
-- Source tertiaire : 
+    Limites : public surtout composé de développeurs anglophones de la tech, plutôt critiques envers l'IA. Environ la moitié des commentaires collectés est hors sujet, donc la classification doit d'abord trier la pertinence. Les témoignages utiles sont surtout récents (2025-2026). 
 
 ## Hors périmètre
 Pas de données nominatives, pas d'évaluation individuelle des salariés.
