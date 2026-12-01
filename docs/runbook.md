@@ -59,7 +59,6 @@ Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
 ---
 
 ## 2. Le pipeline ETL a échoué
-✍️ Alexandre · 👀 Sasha
 
 **Symptôme :** alerte Discord « Pipeline ETL en échec (ligne X) ».
 
@@ -109,7 +108,7 @@ La colonne `reject_reason` indique la colonne et la règle en cause, par exemple
 ---
 
 ## 4. Erreurs du LLM (401 ou 429)
-✍️ Sasha · 👀 Alexandre
+· 👀 Alexandre
 
 **Symptôme :** `/analyze` ou `/action-plan` renvoient une erreur 500 ; la classification de la nuit échoue.
 
@@ -128,7 +127,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 ---
 
 ## 5. Alerte qualité : l'exactitude a baissé, ou dérive des données
-✍️ Sasha · 👀 Florian
+· 👀 Florian
 
 **Symptôme :** alerte « Qualité en baisse : accuracy X % (référence 54 %) » ou « Dérive des données : une étape ADKAR a varié de X % ».
 
@@ -186,7 +185,6 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 ---
 
 ## 8. Tout recréer depuis zéro
-✍️ Florian · 👀 Sasha
 
 **Quand :** le serveur est perdu ou doit être reconstruit. Les données du bucket de production sont recréées depuis l'API Hacker News (étape 6).
 
@@ -289,7 +287,6 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 11. Le webhook Discord a fuité, ou les alertes n'arrivent plus
-✍️ Alexandre · 👀 Sasha
 
 **Symptôme :** messages inconnus dans `#alertes`, URL du webhook visible quelque part, ou plus aucune alerte (même au test).
 
@@ -323,9 +320,8 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 13. Alerte de budget AWS, ou coût inattendu
- · 👀 Sasha
 
-**Symptôme :** e-mail AWS Budgets « adoptionia-budget exceeded » (seuil : 1 $).
+**Symptôme :** e-mail AWS Budgets « adoptionia-budget exceeded » (seuil : 1 $, créé à la main dans la console, pas dans Terraform).
 
 **Diagnostic :** console AWS → *Billing and Cost Management* :
 - **Budgets** affiche la consommation **avant** les crédits (2,06 $ le 01/12) : c'est elle qui déclenche l'alerte.
