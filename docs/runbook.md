@@ -144,6 +144,8 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
     docker compose run --rm api python -m monitoring.quality_check
 
+Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` et mettez à jour `BASELINE_ACC` dans `monitoring/quality_check.py`.
+
 **Vérification :** l'exactitude repasse au-dessus de 44 % (référence 54 % − 10 points).
 
 ---
@@ -185,7 +187,8 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
 ## 8. Tout recréer depuis zéro
 ✍️ Florian · 👀 Sasha
-**Quand :** le serveur est perdu ou doit être reconstruit. Les données du bucket de production sont recréées depuis l'API Hacker News (point 6).
+
+**Quand :** le serveur est perdu ou doit être reconstruit. Les données du bucket de production sont recréées depuis l'API Hacker News (étape 6).
 
 1. **Infrastructure.** Sur le Mac de Marine (seule à détenir `infra/terraform.tfstate`), dans `infra/` :
 
@@ -198,12 +201,14 @@ Lire le plan avant de taper `yes`. Noter `public_ip`.
 
 2. **Connexion** (3 minutes après l'apply) : "ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia ec2-user@<public_ip>"
 
+Depuis un autre poste : Session Manager (voir « Avant tout »).
+
 3. **Code :**
 
 ```
 git clone https://<JETON>@github.com/marinedfx05/adoptionia.git
 cd adoptionia
-mkdir -p data logs hf_cache
+mkdir -p data logs
 ```
 
 `<JETON>` : jeton GitHub en lecture seule (Settings → Developer settings → Fine-grained tokens → Contents : Read-only), créé par Marine.
@@ -290,7 +295,7 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 
 **Diagnostic :**
 
-    python -m monitoring.alerts "test"     # sur le serveur, dans ~/adoptionia
+    docker compose run --rm api python -m monitoring.alerts "test"     # sur le serveur, dans ~/adoptionia
 
 **Réparation :** Discord → salon `#alertes` → *Modifier le salon → Intégrations → Webhooks* → supprimer l'ancien, créer un nouveau, copier l'URL. La mettre dans **tous** les `.env` (Mac et serveur), ligne `DISCORD_WEBHOOK=`, puis sur le serveur `docker compose up -d --force-recreate`. Partager l'URL uniquement en message privé.
 
