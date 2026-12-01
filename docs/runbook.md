@@ -1,0 +1,256 @@
+# Runbook — adoptionia
+
+Ce document dit quoi faire quand quelque chose ne va pas, **sans avoir besoin de l'équipe d'origine**.
+Chaque fiche suit le même ordre : **Symptôme → Diagnostic → Réparation → Vérification**.
+
+> Répartition : ✍️ = rédige / complète la fiche · 👀 = la relit en la suivant pas à pas.
+> Une fois la relecture faite, supprimez ces lignes ✍️ / 👀.
+
+## Avant tout : se connecter au serveur
+
+Serveur : EC2 `adoptionia` (eu-north-1, Stockholm). IP publique actuelle : **13.53.235.169**
+(elle change si l'instance est arrêtée puis redémarrée : voir fiche 7).
+
+Par SSH (votre IP doit être autorisée, voir fiche 9) :
+
+    ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia ec2-user@13.53.235.169
+    cd ~/adoptionia
+
+Par Session Manager (sans SSH, si votre IP change souvent) :
+
+    set -a; source .env; set +a
+    aws ssm start-session --target i-0f02eb0d7f33f9537 --region eu-north-1
+    sudo su - ec2-user
+    cd ~/adoptionia
+
+Vérifiez toujours où vous êtes : la ligne doit commencer par `[ec2-user@ip-…]`, pas par `…@macbookpro`.
+
+Tâches planifiées (`crontab -l`) :
+
+| Quand | Quoi | Journal |
+|---|---|---|
+| chaque nuit à 3h UTC | pipeline complet | `logs/etl.log` |
+| toutes les 5 min | contrôle de l'API | `logs/health.log` |
+| lundi 6h UTC | contrôle qualité et dérive | `logs/quality.log` |
+
+---
+
+## 1. L'application ne répond plus
+✍️ Marine · 👀 Florian
+
+**Symptôme :** alerte Discord « API injoignable », ou la page http://13.53.235.169:8501 ne s'ouvre pas.
+
+**Diagnostic :**
+
+    docker compose ps                      # un service est-il "exited" ?
+    docker compose logs --tail 50 api      # lire la dernière erreur
+    docker compose logs --tail 50 ui
+    free -h                                # mémoire pleine ?
+    df -h                                  # disque plein ?
+
+**Réparation :**
+
+    docker compose up -d
+
+Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
+
+**Vérification :** `curl -s localhost:8000/health` renvoie `{"status":"ok"}`, la page s'ouvre, et le message « ✅ API rétablie » arrive dans `#alertes` dans les 5 minutes.
+
+---
+
+## 2. Le pipeline ETL a échoué
+✍️ Alexandre · 👀 Sasha
+
+**Symptôme :** alerte Discord « Pipeline ETL en échec (ligne X) ».
+
+**Diagnostic :**
+
+    tail -n 50 logs/etl.log     # quelle étape a échoué ? lire la ligne "=== ÉCHEC du pipeline (ligne X)"
+
+Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexation.
+
+**Réparation :** corriger la cause, puis relancer à la main :
+
+    docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1
+
+Le pipeline est idempotent : le relancer ne crée aucun doublon.
+
+**Vérification :** la dernière ligne de `logs/etl.log` est `=== Fin du pipeline … (durée : … s) ===`.
+
+---
+
+## 3. Beaucoup de lignes dans rejected/
+✍️ Alexandre · 👀 Marine
+
+**Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %).
+
+**Diagnostic :** dans la console S3, bucket `adoptionia-prod-md`, dossier `rejected/`, téléchargez le dernier fichier et lisez la colonne `reject_reason`.
+
+**Réparation :** si la source a changé de format, adaptez `etl/transform.py` ou `etl/schemas.py` (Pull Request), puis, sur le serveur :
+
+    git pull
+    docker compose build
+    docker compose run --rm api python -m etl.rebuild
+
+**Vérification :** le pipeline suivant affiche moins de 20 % de rejets.
+
+---
+
+## 4. Erreurs du LLM (401 ou 429)
+✍️ Sasha · 👀 Alexandre
+
+**Symptôme :** `/analyze` ou `/action-plan` renvoient une erreur 500 ; la classification de la nuit échoue.
+
+**Diagnostic :**
+
+    docker compose logs --tail 50 api | grep -i -E "401|429"
+
+**Réparation :**
+- **401** = clé invalide ou révoquée : nouvelle clé, mettez-la dans le `.env` du serveur (`nano .env`, ligne `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`.
+- **429 + insufficient_quota** = crédit épuisé : utilisez la clé d'un·e autre membre.
+- **429 seul** = trop de requêtes : attendez, ou réduisez `CLASSIFY_LIMIT`.
+
+**Vérification :** un plan d'action se génère depuis l'interface.
+
+---
+
+## 5. Alerte qualité : l'exactitude a baissé, ou dérive des données
+✍️ Sasha · 👀 Florian
+
+**Symptôme :** alerte « Qualité en baisse : accuracy X % (référence 54 %) » ou « Dérive des données : une étape ADKAR a varié de X % ».
+
+**Diagnostic :**
+
+    tail -n 20 logs/quality.log
+
+- Une seule mesure basse peut être du bruit : sur 90 textes, 1 verbatim ≈ 1 point.
+- Plusieurs semaines de suite : le fournisseur a peut-être changé de modèle.
+- Dérive seule (exactitude stable) : les sujets dont parlent les gens changent. Ce n'est pas une panne, c'est une information pour le manager.
+
+**Réparation :** fixer une version précise du modèle dans `LLM_MODEL`, ou ajuster le prompt (nouvelle `PROMPT_VERSION`), puis relancer le contrôle :
+
+    docker compose run --rm api python -m monitoring.quality_check
+
+**Vérification :** l'exactitude repasse au-dessus de 44 % (référence 54 % − 10 points).
+
+---
+
+## 6. Mettre en production une nouvelle version du code
+✍️ Marine · 👀 Alexandre
+
+**Quand :** après la fusion d'une Pull Request sur `main`.
+
+    cd ~/adoptionia
+    git pull
+    docker compose build
+    docker compose up -d
+
+**Vérification :** `docker compose ps` montre `api` et `ui` en `running`, puis ouvrez l'interface et la page *Monitoring*.
+
+---
+
+## 7. Le serveur a redémarré, ou SSH ne répond plus
+✍️ Florian · 👀 Marine
+
+**Symptôme :** `ssh` affiche `Operation timed out`, ou l'application est injoignable depuis tout le monde.
+
+**Diagnostic :**
+- Console AWS (région Stockholm) → EC2 → Instances : l'instance est-elle « Running » ?
+- Votre IP a-t-elle changé ? Sur votre Mac : `curl -4 -s https://checkip.amazonaws.com`.
+
+**Réparation :**
+- **Instance arrêtée :** *État de l'instance → Démarrer*. **L'IP publique change** : notez la nouvelle (colonne « Adresse IPv4 publique »), mettez à jour ce runbook, le README et prévenez l'équipe. Les conteneurs redémarrent seuls.
+- **Votre IP a changé :** voir fiche 9.
+
+**Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `running`.
+
+---
+
+## 8. Tout recréer depuis zéro
+✍️ Florian · 👀 Sasha
+
+**Quand :** le serveur est perdu ou doit être reconstruit.
+
+1. Sur le Mac de Marine (seul à détenir `infra/terraform.tfstate`), dans `infra/` :
+
+        set -a; source ../.env; set +a
+        terraform apply -var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"
+
+   Lire le plan avant de taper `yes`.
+2. Suivre le J7, étape 5 (installation sur le serveur, `.env` **sans clé AWS**, `S3_BUCKET=adoptionia-prod-md`) et étape 6 (CRON).
+3. Suivre le J8, étape 8 (surveillance et 3 tâches planifiées).
+4. Ajouter les clés SSH de l'équipe (fiche 9).
+
+**Vérification :** l'application s'ouvre en 4G et `crontab -l` affiche 3 lignes.
+
+---
+
+## 9. Un membre de l'équipe ne peut pas se connecter au serveur
+✍️ Marine · 👀 Florian
+
+**Symptôme et cause :**
+
+| Message | Cause |
+|---|---|
+| `Operation timed out` | son IP n'est pas autorisée par le pare-feu |
+| `Permission denied (publickey)` | sa clé publique n'est pas sur le serveur, ou elle est coupée en deux |
+| `Connection closed` | son Mac essaie d'autres clés avant la bonne |
+
+**Réparation :**
+- **IP :** sur le Mac de Marine, ajouter son IP dans `infra/team.auto.tfvars` (`team_ips = ["…", "…"]`), puis `terraform apply` dans `infra/` : le plan doit dire `0 to add, 1 to change, 0 to destroy`. Ce fichier n'est **jamais** envoyé sur GitHub.
+- **Clé :** sur le serveur, `nano ~/.ssh/authorized_keys`, une clé par ligne, chacune commençant par `ssh-ed25519`.
+- **Connection closed :** utiliser `ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia …`.
+- **IP qui change tous les jours :** passer par Session Manager (voir « Avant tout »). L'utilisateur IAM doit avoir la politique `adoptionia-ssm-session` (ajoutée à la main dans la console IAM).
+
+**Vérification :** la personne arrive sur `[ec2-user@ip-…]`.
+
+---
+
+## 10. Terraform veut détruire ou recréer le serveur
+✍️ Marine · 👀 Alexandre
+
+**Symptôme :** `terraform plan` ou `apply` affiche `1 to add, 1 to destroy`, ou `forces replacement`.
+
+**Diagnostic :** faire défiler le plan et chercher la ligne marquée `# forces replacement`.
+
+**Réparation :** **taper `no`**. Ne jamais valider un `destroy` non prévu : tout ce qui est installé sur le serveur serait perdu. Si c'est l'image (`ami`) ou le script de démarrage (`user_data`), vérifier que `ignore_changes = [ami, user_data]` est bien dans le bloc `lifecycle` de `aws_instance` (`infra/main.tf`).
+
+**Vérification :** le plan dit `0 to destroy`.
+
+---
+
+## 11. Le webhook Discord a fuité, ou les alertes n'arrivent plus
+✍️ Alexandre · 👀 Sasha
+
+**Symptôme :** messages inconnus dans `#alertes`, URL du webhook visible quelque part, ou plus aucune alerte (même au test).
+
+**Diagnostic :**
+
+    python -m monitoring.alerts "test"     # sur le serveur, dans ~/adoptionia
+
+**Réparation :** Discord → salon `#alertes` → *Modifier le salon → Intégrations → Webhooks* → supprimer l'ancien, créer un nouveau, copier l'URL. La mettre dans **tous** les `.env` (Mac et serveur), ligne `DISCORD_WEBHOOK=`, puis sur le serveur `docker compose up -d --force-recreate`. Partager l'URL uniquement en message privé.
+
+**Vérification :** le message « test » arrive dans `#alertes`.
+
+---
+
+## 12. La page Monitoring affiche une erreur, ou /metrics renvoie 500
+✍️ Marine · 👀 Florian
+
+**Symptôme :** page *Monitoring* vide ou en erreur ; alerte « route /metrics illisible ou absente ».
+
+**Diagnostic :**
+
+    curl -s localhost:8000/metrics
+    docker compose logs --tail 30 api | grep -i error
+    tail -n 5 logs/api.jsonl
+
+**Réparation :**
+- `KeyError: 'ts'` : journal vide. Corrigé dans le code (vérification `df.empty`) : faites `git pull` puis `docker compose up -d --build api`.
+- Route absente (404) : le serveur n'a pas la dernière version, voir fiche 6.
+
+**Vérification :** `/metrics` renvoie un JSON avec `"requests"` ; la page *Monitoring* affiche les chiffres.
+
+---
+
+*Dernière mise à jour : [01/12/2026] — relu par : [Marine, Florian, Alexandra, Alexandre]*
