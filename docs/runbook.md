@@ -19,9 +19,11 @@ Par SSH (votre IP doit être autorisée, voir fiche 9) :
 Par Session Manager (sans SSH, si votre IP change souvent) :
 
     set -a; source .env; set +a
-    aws ssm start-session --target i-0f02eb0d7f33f9537 --region eu-north-1
+    aws ssm start-session --target <ID_INSTANCE> --region eu-north-1
     sudo su - ec2-user
     cd ~/adoptionia
+
+N.B : L' <ID_INSTANCE> réel est lisible dans la console EC2.
 
 Vérifiez toujours où vous êtes : la ligne doit commencer par `[ec2-user@ip-…]`, pas par `…@macbookpro`.
 
@@ -36,7 +38,6 @@ Tâches planifiées (`crontab -l`) :
 ---
 
 ## 1. L'application ne répond plus
- · 👀 Florian
 
 **Symptôme :** alerte Discord « API injoignable », ou la page http://13.53.235.169:8501 ne s'ouvre pas.
 
@@ -127,7 +128,6 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 ---
 
 ## 5. Alerte qualité : l'exactitude a baissé, ou dérive des données
-· 👀 Florian
 
 **Symptôme :** alerte « Qualité en baisse : accuracy X % (référence 54 %) » ou « Dérive des données : une étape ADKAR a varié de X % ».
 
@@ -141,7 +141,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
 **Réparation :** fixer une version précise du modèle dans `LLM_MODEL`, ou ajuster le prompt (nouvelle `PROMPT_VERSION`), puis relancer le contrôle :
 
-    docker compose run --rm api python -m monitoring.quality_check
+docker compose run --rm api python -m monitoring.quality_check 2>&1 | tee -a logs/quality.log
 
 Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` et mettez à jour `BASELINE_ACC` dans `monitoring/quality_check.py`.
 
@@ -167,7 +167,7 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 ---
 
 ## 7. Le serveur a redémarré, ou SSH ne répond plus
-✍️ Florian · 👀 Marine
+👀 Marine
 
 **Symptôme :** `ssh` affiche `Operation timed out`, ou l'application est injoignable depuis tout le monde.
 
@@ -178,7 +178,7 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 **Réparation :**
 - **Instance arrêtée :** *État de l'instance → Démarrer*. **L'IP publique change** : notez la nouvelle (colonne « Adresse IPv4 publique »), mettez à jour ce runbook, le README et prévenez l'équipe. Les conteneurs redémarrent seuls.
 - **Votre IP a changé :** voir fiche 9.
-- **Si un service est "exited" :** docker compose up -d
+- **Si un service est "exited" :** `docker compose up -d`
 
 **Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `running`.
 
@@ -197,7 +197,7 @@ terraform apply -var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"
 
 Lire le plan avant de taper `yes`. Noter `public_ip`.
 
-2. **Connexion** (3 minutes après l'apply) : "ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia ec2-user@<public_ip>"
+2. **Connexion** (3 minutes après l'apply) : `ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia ec2-user@<public_ip>`
 
 Depuis un autre poste : Session Manager (voir « Avant tout »).
 
@@ -253,7 +253,6 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 9. Un membre de l'équipe ne peut pas se connecter au serveur
-· 👀 Florian
 
 **Symptôme et cause :**
 
@@ -267,7 +266,8 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 - **IP :** sur le Mac de Marine, ajouter son IP dans `infra/team.auto.tfvars` (`team_ips = ["…", "…"]`), puis `terraform apply` dans `infra/` : le plan doit dire `0 to add, 1 to change, 0 to destroy`. Ce fichier n'est **jamais** envoyé sur GitHub.
 - **Clé :** sur le serveur, `nano ~/.ssh/authorized_keys`, une clé par ligne, chacune commençant par `ssh-ed25519`.
 - **Connection closed :** utiliser `ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia …`.
-- **IP qui change tous les jours :** passer par Session Manager (voir « Avant tout »). L'utilisateur IAM doit avoir la politique `adoptionia-ssm-session` (ajoutée à la main dans la console IAM).
+- **IP qui change tous les jours :** passer par Session Manager (voir « Avant tout »). Session Manager exige l'AWS CLI et le plugin session-manager-plugin installés sur le poste. 
+    L'utilisateur IAM doit avoir la politique `adoptionia-ssm-session` (ajoutée à la main dans la console IAM).
 
 **Vérification :** la personne arrive sur `[ec2-user@ip-…]`.
 
@@ -301,9 +301,12 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 12. La page Monitoring affiche une erreur, ou /metrics renvoie 500
- · 👀 Florian
 
-**Symptôme :** page *Monitoring* vide ou en erreur ; alerte « route /metrics illisible ou absente ».
+**Symptôme :** page *Monitoring* vide ou en erreur ; alerte « route /metrics illisible ou absente ». 
+
+Remarque : 
+
+"requests": 0 est normal en l'absence de trafic. « HORS LIGNE » sur la page Monitoring signifie que l'API est arrêtée (voir fiche 1)
 
 **Diagnostic :**
 
