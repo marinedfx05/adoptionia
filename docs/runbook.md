@@ -213,7 +213,7 @@ mkdir -p data logs hf_cache
 ```
 AWS_DEFAULT_REGION=eu-north-1
 S3_BUCKET=adoptionia-prod-md
-JEDHA_AI_API_KEY=<clé de la passerelle Jedha>
+LLM_API_KEY=<clé de la passerelle Jedha>
 JEDHA_AI_BASE_URL=<adresse de la passerelle Jedha>
 LLM_MODEL=openai/gpt-4.1-mini
 HASH_SALT=<la même valeur que dans les autres .env de l'équipe>
