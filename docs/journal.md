@@ -342,7 +342,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 
 **Fait :**
 - Sasha : réessais automatiques sur les appels réseau, avec `tenacity` sur `fetch` (API Hacker News, `etl/ingest.py`) et sur `ask` (LLM, `rag/llm.py`) (PR #94, Closes #68).
-- Alexandre : contrôles Pandera à chaque couche (`etl/schemas.py`) et zone des rejets `rejected/` dans S3, testée avec un faux fichier cassé [à compléter : PR #..].
+- Alexandre : contrôles Pandera à chaque couche (`etl/schemas.py`) et zone des rejets `rejected/` dans S3, testée avec un faux fichier cassé (PR #96, Closes #67) ; une réponse « error » du LLM n'est plus enregistrée comme classée et sera réessayée
 - Florian : table de lignée complète, de chaque chiffre affiché jusqu'à sa source (`docs/lineage.md`, PR #91) ; mise à jour du serveur et passage du pipeline avec les contrôles [à compléter].
 - Marine : runbook de 12 fiches, chacune avec un rédacteur et un relecteur (PR #90) ; README complet : problème, solution, architecture, résultats chiffrés, coûts, lancement, limites (PR #93) ; journal J8 complété (PR #89, #92) ; vérification des coûts AWS et LLM ; présentation de soutenance de 16 slides sur le modèle Jedha, partagée sur Google Drive.
 - Les quatre : relecture croisée (README, lignée, runbook) et répétition orale des 6 questions [à compléter].
@@ -356,13 +356,13 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 
 **Chiffres :**
 - Réessais : 3 essais au maximum, avec 2 s puis 4 s d'attente. Test par une coupure réseau pendant `python etl/ingest.py 1` : échec, essai n°2, essai n°3 réussi ; `0 nouveaux, 10 déjà présents` (l'idempotence tient).
-- Zone des rejets : [à compléter : X lignes rejetées sur Y, couche, raison].
+- Zone des rejets : 0 rejet sur les vraies données (512 bruts, 486 propres, 477 classés) ; faux fichier sans texte → [raw] 1 ligne rejetée sur 513, raison « comment_text : not_nullable », pipeline allé au bout.
 - Coût AWS : environ 2,06 $ consommés (serveur t3.small, environ 0,50 $ par jour, stockage, réseau ; 12 services), entièrement couverts par les crédits AWS. Coût net : 0,00 $.
 - Alerte de budget AWS fixée à 1 $ : dépassée à 206 %, les 2 seuils d'alerte se sont déclenchés comme prévu.
 - Coût LLM : 0,44 € consommés sur le plafond de 10 € de la passerelle Jedha (4 %), développement, évaluations et production compris. Pour comparaison, un contrôle qualité (90 appels) coûte environ 3 centimes (J8).
 - Sans les crédits : environ 15 $ par mois pour le serveur, plus quelques centimes de LLM par lancement.
 - Pull requests : 51 au total, dont 44 fusionnées ; 42 issues ; 115 commits sur `main`.
-- Tests : `pytest -v` [à compléter : N passed].
+- Tests : `pytest -v` : 28 passed (9 nouveaux tests sur les contrôles)
 
 **Problème rencontré + solution :**
 - Premier test des réessais trompeur : c'était l'ancienne boucle de `fetch` qui réessayait, pas `tenacity` → boucle supprimée ; il ne reste qu'un mécanisme, le même dans les deux fichiers.
@@ -373,4 +373,4 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - README : il mentionnait Pandera et le runbook avant leur fusion → README fusionné après les PR Pandera et runbook.
 - À savoir : `classify()` garde sa propre boucle de 2 essais (JSON invalide), donc un verbatim peut coûter jusqu'à 6 appels en cas de panne durable ; `rag/embedder.py` garde les réessais par défaut du SDK.
 
-**Preuve :** `docs/img/j9_retry.png`, [à compléter : `docs/img/j9_dlq.png`], captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94
+**Preuve :** `docs/img/j9_retry.png`, `docs/img/j9_dlq.png`, captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94, #96
