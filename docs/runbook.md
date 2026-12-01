@@ -68,6 +68,8 @@ Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
     tail -n 50 logs/etl.log     # quelle étape a échoué ? lire la ligne "=== ÉCHEC du pipeline (ligne X)"
 
 Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexation.
+- `Échec (...), nouvel essai n°2...` puis `n°3...` : l'API Hacker News ou le LLM ne répondait pas. Chaque appel est réessayé 3 fois (attente de 2 s, puis 4 s). Si le pipeline a échoué malgré tout, la panne a duré plus longtemps : relancez plus tard.
+- `[raw] structure invalide, rien n'est écrit : ...` : le format des données Hacker News a changé (une colonne a disparu). Rien n'a été écrit dans S3 : voir fiche 3.
 
 **Réparation :** corriger la cause, puis relancer à la main :
 
@@ -83,14 +85,24 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 ✍️ Alexandre · 👀 Marine
 
 **Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %).
+**Comment ça marche :** un contrôle Pandera (`etl/schemas.py`) vérifie les données à 3 endroits : le brut (`raw`), le propre (`clean`) et la réponse du LLM (`classified`). Une ligne invalide ne fait pas planter le pipeline : elle est mise de côté dans `rejected/` (notre Dead Letter Queue), avec la raison du rejet, et le reste continue. En temps normal : **0 rejet** (512 bruts, 486 propres, 477 classés le 01/12).
 
-**Diagnostic :** dans la console S3, bucket `adoptionia-prod-md`, dossier `rejected/`, téléchargez le dernier fichier et lisez la colonne `reject_reason`.
+**Diagnostic :**  grep "lignes rejetées" logs/etl.log | tail -n 5     # quelle couche, combien, quelles raisons
 
-**Réparation :** si la source a changé de format, adaptez `etl/transform.py` ou `etl/schemas.py` (Pull Request), puis, sur le serveur :
+Pour le détail : console S3 → bucket `adoptionia-prod-md` → dossier `rejected/` → téléchargez le dernier fichier, nommé `<couche>_<date>_<heure>.parquet`. Lisez-le sur votre Mac :
 
-    git pull
-    docker compose build
-    docker compose run --rm api python -m etl.rebuild
+    python -c "import pandas as pd, sys; print(pd.read_parquet(sys.argv[1])['reject_reason'].value_counts())" <fichier>.parquet
+
+La colonne `reject_reason` indique la colonne et la règle en cause, par exemple `comment_text : not_nullable` (texte vide) ou `text : str_length(30, 3000)` (texte trop court ou trop long).
+
+**Réparation :**
+- **Quelques lignes rejetées :** rien à faire, c'est le rôle de la zone des rejets.
+- **Réponses `classified` rejetées** (le LLM a répondu `error`) : rien à faire, ces verbatims ne sont pas enregistrés comme classés et seront réessayés automatiquement la nuit suivante.
+- **Beaucoup de rejets `raw` :** la source a sûrement changé de format. Adaptez `etl/transform.py` ou `etl/schemas.py` (Pull Request), puis appliquez la fiche 6 et reconstruisez :
+
+      docker compose run --rm api python -m etl.rebuild
+
+  La reconstruction applique les mêmes contrôles que le pipeline.
 
 **Vérification :** le pipeline suivant affiche moins de 20 % de rejets.
 
@@ -104,10 +116,11 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 **Diagnostic :**
 
     docker compose logs --tail 50 api | grep -i -E "401|429"
+Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur dans les logs veut dire que les 3 essais ont échoué.
 
 **Réparation :**
-- **401** = clé invalide ou révoquée : nouvelle clé, mettez-la dans le `.env` du serveur (`nano .env`, ligne `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`.
-- **429 + insufficient_quota** = crédit épuisé : utilisez la clé d'un·e autre membre.
+- **401** = clé invalide ou révoquée : nouvelle clé, mettez-la dans le `.env` du serveur (`nano .env`, ligne `JEDHA_AI_API_KEY=` ou `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`. Avec la passerelle Jedha, vérifiez aussi `JEDHA_AI_BASE_URL` et le préfixe `openai/` dans `LLM_MODEL`.
+- **429 + insufficient_quota** = le plafond de la passerelle Jedha (10 €) est atteint. Vérifiez la consommation sur la page de la passerelle (0,44 € le 01/12), puis demandez au formateur ou utilisez la clé d'un·e autre membre.
 - **429 seul** = trop de requêtes : attendez, ou réduisez `CLASSIFY_LIMIT`.
 
 **Vérification :** un plan d'action se génère depuis l'interface.
@@ -142,10 +155,13 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
     cd ~/adoptionia
     git pull
-    docker compose build
+    docker compose build          # obligatoire si requirements.txt a changé (ex. pandera, tenacity)
     docker compose up -d
 
-**Vérification :** `docker compose ps` montre `api` et `ui` en `running`, puis ouvrez l'interface et la page *Monitoring*.
+**Vérification :**
+- `docker compose ps` montre `api` et `ui` en `running` ;
+- l'interface et la page *Monitoring* s'ouvrent ;
+- si le code de l'ETL a changé, lancez le nettoyage une fois : `docker compose run --rm api python -m etl.run_clean`. Il doit afficher `[raw] 0 lignes rejetées sur …` et `[clean] 0 lignes rejetées sur …`.
 
 ---
 
@@ -180,7 +196,7 @@ terraform apply -var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"
 
 Lire le plan avant de taper `yes`. Noter `public_ip`.
 
-2. **Connexion** (3 minutes après l'apply) : `ssh -i ~/.ssh/adoptionia ec2-user@<public_ip>`
+2. **Connexion** (3 minutes après l'apply) : "ssh -o IdentitiesOnly=yes -i ~/.ssh/adoptionia ec2-user@<public_ip>"
 
 3. **Code :**
 
@@ -197,12 +213,14 @@ mkdir -p data logs hf_cache
 ```
 AWS_DEFAULT_REGION=eu-north-1
 S3_BUCKET=adoptionia-prod-md
-LLM_API_KEY=<clé OpenAI>
-LLM_MODEL=gpt-4.1-mini
+JEDHA_AI_API_KEY=<clé de la passerelle Jedha>
+JEDHA_AI_BASE_URL=<adresse de la passerelle Jedha>
+LLM_MODEL=openai/gpt-4.1-mini
+HASH_SALT=<la même valeur que dans les autres .env de l'équipe>
 DISCORD_WEBHOOK=<URL du webhook>
 ```
 
-Pas de clé AWS : le serveur utilise son rôle IAM.
+Pas de clé AWS : le serveur utilise son rôle IAM. `HASH_SALT` est obligatoire : sans lui, le nettoyage s'arrête (les pseudos hachés seraient retrouvables).
 
 5. **Application :** `docker compose build && docker compose up -d`
 
@@ -296,6 +314,26 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 - Route absente (404) : le serveur n'a pas la dernière version, voir fiche 6.
 
 **Vérification :** `/metrics` renvoie un JSON avec `"requests"` ; la page *Monitoring* affiche les chiffres.
+
+---
+
+## 13. Alerte de budget AWS, ou coût inattendu
+✍️ Marine · 👀 Sasha
+
+**Symptôme :** e-mail AWS Budgets « adoptionia-budget exceeded » (seuil : 1 $).
+
+**Diagnostic :** console AWS → *Billing and Cost Management* :
+- **Budgets** affiche la consommation **avant** les crédits (2,06 $ le 01/12) : c'est elle qui déclenche l'alerte.
+- **Cost Explorer** affiche le coût **net**, après les crédits : c'est ce qui sera vraiment payé (0,00 $ le 01/12).
+- **Credits** : montant restant et date d'expiration.
+
+Ordre de grandeur normal : le serveur t3.small coûte environ 0,50 $ par jour, et le LLM environ 3 centimes par contrôle qualité.
+
+**Réparation :**
+- Coût net à 0 et crédits suffisants : rien à faire.
+- Coût net qui monte : vérifiez dans *Bills* quel service coûte. Un serveur oublié ? Après la soutenance, `terraform destroy` (J10, étape 7).
+
+**Vérification :** Cost Explorer affiche le coût net attendu.
 
 ---
 
