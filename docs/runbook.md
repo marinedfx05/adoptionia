@@ -156,11 +156,12 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
 **Diagnostic :**
 - Console AWS (région Stockholm) → EC2 → Instances : l'instance est-elle « Running » ?
-- Votre IP a-t-elle changé ? Sur votre Mac : `curl -4 -s https://checkip.amazonaws.com`.
+- Votre IP a-t-elle changé ? Depuis votre poste : `curl -4 -s https://checkip.amazonaws.com`.
 
 **Réparation :**
 - **Instance arrêtée :** *État de l'instance → Démarrer*. **L'IP publique change** : notez la nouvelle (colonne « Adresse IPv4 publique »), mettez à jour ce runbook, le README et prévenez l'équipe. Les conteneurs redémarrent seuls.
 - **Votre IP a changé :** voir fiche 9.
+- **Si un service est "exited" :** docker compose up -d
 
 **Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `running`.
 
@@ -168,18 +169,63 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
 ## 8. Tout recréer depuis zéro
 ✍️ Florian · 👀 Sasha
+**Quand :** le serveur est perdu ou doit être reconstruit. Les données du bucket de production sont recréées depuis l'API Hacker News (point 6).
 
-**Quand :** le serveur est perdu ou doit être reconstruit.
+1. **Infrastructure.** Sur le Mac de Marine (seule à détenir `infra/terraform.tfstate`), dans `infra/` :
 
-1. Sur le Mac de Marine (seul à détenir `infra/terraform.tfstate`), dans `infra/` :
+```
+set -a; source ../.env; set +a
+terraform apply -var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"
+```
 
-        set -a; source ../.env; set +a
-        terraform apply -var="my_ip=$(curl -4 -s https://checkip.amazonaws.com)"
+Lire le plan avant de taper `yes`. Noter `public_ip`.
 
-   Lire le plan avant de taper `yes`.
-2. Suivre le J7, étape 5 (installation sur le serveur, `.env` **sans clé AWS**, `S3_BUCKET=adoptionia-prod-md`) et étape 6 (CRON).
-3. Suivre le J8, étape 8 (surveillance et 3 tâches planifiées).
-4. Ajouter les clés SSH de l'équipe (fiche 9).
+2. **Connexion** (3 minutes après l'apply) : `ssh -i ~/.ssh/adoptionia ec2-user@<public_ip>`
+
+3. **Code :**
+
+```
+git clone https://<JETON>@github.com/marinedfx05/adoptionia.git
+cd adoptionia
+mkdir -p data logs hf_cache
+```
+
+`<JETON>` : jeton GitHub en lecture seule (Settings → Developer settings → Fine-grained tokens → Contents : Read-only), créé par Marine.
+
+4. **Secrets :** `nano .env`, puis :
+
+```
+AWS_DEFAULT_REGION=eu-north-1
+S3_BUCKET=adoptionia-prod-md
+LLM_API_KEY=<clé OpenAI>
+LLM_MODEL=gpt-4.1-mini
+DISCORD_WEBHOOK=<URL du webhook>
+```
+
+Pas de clé AWS : le serveur utilise son rôle IAM.
+
+5. **Application :** `docker compose build && docker compose up -d`
+
+6. **Données :**
+
+```
+docker compose run --rm api python etl/ingest.py 30
+docker compose run --rm api python -m etl.run_clean
+docker compose run --rm api python -m etl.run_classify
+docker compose run --rm api python -m rag.index
+```
+
+Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `rag.index`.
+
+7. **Tâches planifiées :** `chmod +x monitoring/healthcheck.sh`, puis `EDITOR=nano crontab -e` avec :
+
+```
+0 3 * * * cd /home/ec2-user/adoptionia && docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1
+*/5 * * * * /home/ec2-user/adoptionia/monitoring/healthcheck.sh >> /home/ec2-user/adoptionia/logs/health.log 2>&1
+0 6 * * 1 cd /home/ec2-user/adoptionia && docker compose run --rm api python -m monitoring.quality_check >> logs/quality.log 2>&1
+```
+
+8. **Accès de l'équipe :** ajouter les clés SSH de chacun (fiche 9).
 
 **Vérification :** l'application s'ouvre en 4G et `crontab -l` affiche 3 lignes.
 
