@@ -189,7 +189,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 ## J5 — 26/11/2026
 
 **Fait :**
-- Marine + Florian : jeu de test de 90 verbatims tirés au hasard (`eval/test_set.csv`, PR #48). Pré-annoté avec Claude, puis relu et corrigé par Marine (35 textes hors sujet passés en `none`) ; lignes 67 à 91 à relire par Florian.
+- Marine + Florian : jeu de test de 90 verbatims tirés au hasard (`eval/test_set.csv`, PR #48). Annoté à la main par Marine (35 textes hors sujet classés en none)
 - Sasha : connexion au LLM (`rag/llm.py`, fonction unique `ask`) et classification ADKAR (`rag/classify.py`) : prompt enrichi par RAG avec les 2 sections du guide les plus proches, température 0, réponse en JSON strict, 2 essais si la réponse est invalide.
 - Florian : mesure de la classification (`eval/evaluate.py`), exactitude, rapport par étape et matrice de confusion, historique dans MLflow (PR #49) ; Docker et docker-compose (PR #51).
 - Marine : prompt v2 (étape 6), puis classification de tous les verbatims (`etl/run_classify.py`) et ajout de l'étape ADKAR dans ChromaDB (`rag/index.py`) (PR #50) ; génération des 10 plans, grille de notation (Google Sheets) et organisation de la notation.
@@ -336,3 +336,41 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #86), repéré par Florian lors du déploiement.
 
 **Preuve :** `docs/img/j8_monitoring.png`, `docs/img/j8_mlflow_quality.png`, capture de l'alerte Discord après `docker compose stop api`, `crontab -l` (3 lignes), PR #81, #82, #83
+
+
+## J9 — 01/12/2026
+
+**Fait :**
+- Sasha : réessais automatiques sur les appels réseau, avec `tenacity` sur `fetch` (API Hacker News, `etl/ingest.py`) et sur `ask` (LLM, `rag/llm.py`) (PR #94, Closes #68).
+- Alexandre : contrôles Pandera à chaque couche (`etl/schemas.py`) et zone des rejets `rejected/` dans S3, testée avec un faux fichier cassé [à compléter : PR #..].
+- Florian : table de lignée complète, de chaque chiffre affiché jusqu'à sa source (`docs/lineage.md`, PR #91) ; mise à jour du serveur et passage du pipeline avec les contrôles [à compléter].
+- Marine : runbook de 12 fiches, chacune avec un rédacteur et un relecteur (PR #90) ; README complet : problème, solution, architecture, résultats chiffrés, coûts, lancement, limites (PR #93) ; journal J8 complété (PR #89, #92) ; vérification des coûts AWS et LLM ; présentation de soutenance de 16 slides sur le modèle Jedha, partagée sur Google Drive.
+- Les quatre : relecture croisée (README, lignée, runbook) et répétition orale des 6 questions [à compléter].
+
+**Choix + pourquoi :**
+- Réessais avec attente croissante (backoff exponentiel) : une coupure de quelques secondes ne doit pas faire échouer le pipeline de la nuit, et on ne surcharge pas un service déjà en difficulté.
+- Un seul mécanisme de réessai : l'ancienne boucle manuelle de `fetch` (3 essais) s'ajoutait à `@RETRY`, jusqu'à 9 essais. Elle a été supprimée, et `max_retries=0` a été mis sur le client OpenAI, qui réessayait déjà 2 fois de son côté.
+- Après le 3e échec, l'erreur remonte (`reraise=True`) : le pipeline s'arrête et l'alerte Discord part, au lieu d'échouer en silence.
+- Lignes invalides envoyées dans `rejected/` avec la raison du rejet (Dead Letter Queue) : une donnée cassée ne bloque plus le pipeline, et rien n'est perdu.
+- Coûts vérifiés dans les consoles plutôt qu'estimés : on donne au jury un chiffre réel, avec la preuve.
+
+**Chiffres :**
+- Réessais : 3 essais au maximum, avec 2 s puis 4 s d'attente. Test par une coupure réseau pendant `python etl/ingest.py 1` : échec, essai n°2, essai n°3 réussi ; `0 nouveaux, 10 déjà présents` (l'idempotence tient).
+- Zone des rejets : [à compléter : X lignes rejetées sur Y, couche, raison].
+- Coût AWS : environ 2,06 $ consommés (serveur t3.small, environ 0,50 $ par jour, stockage, réseau ; 12 services), entièrement couverts par les crédits AWS. Coût net : 0,00 $.
+- Alerte de budget AWS fixée à 1 $ : dépassée à 206 %, les 2 seuils d'alerte se sont déclenchés comme prévu.
+- Coût LLM : 0,44 € consommés sur le plafond de 10 € de la passerelle Jedha (4 %), développement, évaluations et production compris. Pour comparaison, un contrôle qualité (90 appels) coûte environ 3 centimes (J8).
+- Sans les crédits : environ 15 $ par mois pour le serveur, plus quelques centimes de LLM par lancement.
+- Pull requests : 51 au total, dont 44 fusionnées ; 42 issues ; 115 commits sur `main`.
+- Tests : `pytest -v` [à compléter : N passed].
+
+**Problème rencontré + solution :**
+- Premier test des réessais trompeur : c'était l'ancienne boucle de `fetch` qui réessayait, pas `tenacity` → boucle supprimée ; il ne reste qu'un mécanisme, le même dans les deux fichiers.
+- Réessais empilés côté LLM (SDK OpenAI + `tenacity`) → `max_retries=0` sur le client.
+- Le budget AWS affichait 2,06 $ « dépassé », alors que la facture était à 0 → le budget compte la consommation avant les crédits ; le coût net se lit dans Billing → Cost Explorer.
+- Jeu de test : le journal J5 indiquait à tort une pré-annotation par LLM → corrigé : les 90 verbatims ont été annotés à la main par l'équipe, chacun par une seule personne. L'accord entre deux humains n'a donc pas été mesuré : limite à assumer.
+- `git push` refusé sur la branche `readme` : le README avait aussi été modifié directement sur GitHub → `git pull --no-rebase`, conflit résolu dans VS Code (« Accept Current Change »), puis push. Règle : modifier une branche soit sur GitHub, soit sur le Mac, pas les deux.
+- README : il mentionnait Pandera et le runbook avant leur fusion → README fusionné après les PR Pandera et runbook.
+- À savoir : `classify()` garde sa propre boucle de 2 essais (JSON invalide), donc un verbatim peut coûter jusqu'à 6 appels en cas de panne durable ; `rag/embedder.py` garde les réessais par défaut du SDK.
+
+**Preuve :** `docs/img/j9_retry.png`, [à compléter : `docs/img/j9_dlq.png`], captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94
