@@ -36,7 +36,7 @@ Tâches planifiées (`crontab -l`) :
 ---
 
 ## 1. L'application ne répond plus
-✍️ Marine · 👀 Florian
+ · 👀 Florian
 
 **Symptôme :** alerte Discord « API injoignable », ou la page http://13.53.235.169:8501 ne s'ouvre pas.
 
@@ -149,7 +149,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 ---
 
 ## 6. Mettre en production une nouvelle version du code
-✍️ Marine · 👀 Alexandre
+ · 👀 Alexandre
 
 **Quand :** après la fusion d'une Pull Request sur `main`.
 
@@ -250,7 +250,7 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 9. Un membre de l'équipe ne peut pas se connecter au serveur
-✍️ Marine · 👀 Florian
+· 👀 Florian
 
 **Symptôme et cause :**
 
@@ -271,7 +271,7 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 10. Terraform veut détruire ou recréer le serveur
-✍️ Marine · 👀 Alexandre
+ · 👀 Alexandre
 
 **Symptôme :** `terraform plan` ou `apply` affiche `1 to add, 1 to destroy`, ou `forces replacement`.
 
@@ -299,7 +299,7 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 12. La page Monitoring affiche une erreur, ou /metrics renvoie 500
-✍️ Marine · 👀 Florian
+ · 👀 Florian
 
 **Symptôme :** page *Monitoring* vide ou en erreur ; alerte « route /metrics illisible ou absente ».
 
@@ -318,7 +318,7 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 13. Alerte de budget AWS, ou coût inattendu
-✍️ Marine · 👀 Sasha
+ · 👀 Sasha
 
 **Symptôme :** e-mail AWS Budgets « adoptionia-budget exceeded » (seuil : 1 $).
 
