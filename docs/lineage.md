@@ -80,7 +80,7 @@ L'indexation utilise un `upsert` : relancer `python -m rag.index` ne crée aucun
 
 | Ce qu'affiche l'app | Calculé par | À partir de | Source d'origine |
 | --- | --- | --- | --- |
-| "Blocage principal : Knowledge 38 %" | route /stats (part de adkar_stage parmi les frictions) | clean/classified.parquet | LLM appliqué à text, issu de comment_text (API HN) |
+| "Blocage principal : Desire 44 %" | route /stats (part de adkar_stage parmi les frictions) | clean/classified.parquet | LLM appliqué à text, issu de comment_text (API HN) |
 | Top 5 des thèmes | route /stats (theme le plus fréquent) | clean/classified.parquet | LLM, champ theme |
 | Plan d'action | route /action-plan | 8 morceaux ChromaDB "verbatims" de l'étape + 2 sections "adkar_knowledge" | API HN + knowledge/adkar_guide.md (rédigé par l'équipe) |
 | Identifiant cité [hn_412] | métadonnée ChromaDB verbatim_id | clean/verbatims.parquet | objectID de l'API HN |
