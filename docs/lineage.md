@@ -73,3 +73,16 @@ L'indexation utilise un `upsert` : relancer `python -m rag.index` ne crée aucun
 - E-mails, URLs, mentions : masqués dans `text` et `context`.
 - Limite connue : les noms propres écrits dans un texte ne sont pas masqués (il faudrait un outil de reconnaissance des noms, piste J9).
 - Seuls des textes déjà anonymisés sont envoyés à l'API d'embeddings.
+
+
+
+## De l'écran du manager jusqu'à la source
+
+| Ce qu'affiche l'app | Calculé par | À partir de | Source d'origine |
+| --- | --- | --- | --- |
+| "Blocage principal : Knowledge 38 %" | route /stats (part de adkar_stage parmi les frictions) | clean/classified.parquet | LLM appliqué à text, issu de comment_text (API HN) |
+| Top 5 des thèmes | route /stats (theme le plus fréquent) | clean/classified.parquet | LLM, champ theme |
+| Plan d'action | route /action-plan | 8 morceaux ChromaDB "verbatims" de l'étape + 2 sections "adkar_knowledge" | API HN + knowledge/adkar_guide.md (rédigé par l'équipe) |
+| Identifiant cité [hn_412] | métadonnée ChromaDB verbatim_id | clean/verbatims.parquet | objectID de l'API HN |
+| Latence p95 | route /metrics | logs/api.jsonl | middleware de l'API |
+| Lignes rejetées | etl/schemas.py | rejected/*.parquet (colonne reject_reason) | règles Pandera |
