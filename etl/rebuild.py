@@ -11,13 +11,12 @@ def main() -> None:
     # Sans clé API, l'indexation échouerait APRÈS avoir vidé la base : on vérifie avant
     if not (os.environ.get("LLM_API_KEY") or os.environ.get("JEDHA_AI_API_KEY")):
         raise SystemExit("Clé API manquante dans le .env (LLM_API_KEY ou JEDHA_AI_API_KEY) : rien n'a été modifié.")
-    from etl.extract import load_raw_hn
-    from etl.transform import clean_hn
+    from etl.run_clean import clean_with_checks
     from etl.load import save_parquet
     from rag.index import index_verbatims, index_knowledge
     from rag.store import reset_collection
 
-    clean, stats = clean_hn(load_raw_hn())     # rejoue le nettoyage depuis le brut
+    clean, stats = clean_with_checks()        # rejoue le nettoyage depuis le brut, avec les contrôles Pandera
     save_parquet(clean, "clean/verbatims.parquet")
     reset_collection("verbatims")              # on repart de zéro (après le nettoyage : si celui-ci échoue, l'ancienne base reste)
     reset_collection("adkar_knowledge")
