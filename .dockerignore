@@ -1,0 +1,11 @@
+.env
+.venv/
+data/
+logs/
+hf_cache/
+mlruns/
+mlflow.db
+.git/
+.vscode/
+infra/
+notebooks/

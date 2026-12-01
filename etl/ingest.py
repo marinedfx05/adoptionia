@@ -3,6 +3,15 @@ import json, os, sys, time
 import boto3, requests
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+def _log_retry(state):
+    print(f"  Échec ({state.outcome.exception()}), nouvel essai n°{state.attempt_number + 1}...")
+
+RETRY = retry(stop=stop_after_attempt(3),                      # 3 essais au maximum
+              wait=wait_exponential(multiplier=2, min=2, max=16),  # attend 2 s, puis 4 s
+              before_sleep=_log_retry,
+              reraise=True)                                    # après le 3e échec, l'erreur remonte (et déclenche l'alerte ETL)
 
 load_dotenv()                                   # lit le fichier .env
 BUCKET = os.environ["S3_BUCKET"]                # nom du bucket, jamais écrit en dur dans le code
@@ -22,22 +31,15 @@ def already_in_s3(key: str) -> bool:
             return False
         raise                                   # autre erreur (droits, réseau...) : on s'arrête
 
+@RETRY
 def fetch(query: str, since_ts: int) -> list:
     """Appelle l'API pour un mot-clé, uniquement les commentaires postérieurs à since_ts."""
     params = {"query": query, "tags": "comment",
               "restrictSearchableAttributes": "comment_text",  # cherche dans le commentaire, pas dans le titre du fil
               "hitsPerPage": 1000,                             # maximum de l'API
               "numericFilters": f"created_at_i>{since_ts}"}
-    for essai in range(1, 4):                   # jusqu'à 3 essais si l'API ou le réseau a un raté
-        try:
-            r = requests.get(API, params=params, timeout=15)
-            r.raise_for_status()                # erreur HTTP (500, 429...) -> on réessaie
-            break
-        except requests.RequestException as e:
-            if essai == 3:
-                raise                           # 3 échecs : on s'arrête proprement
-            print(f"  essai {essai} raté ({e}), nouvel essai dans {5 * essai} s")
-            time.sleep(5 * essai)
+    r = requests.get(API, params=params, timeout=15)
+    r.raise_for_status()                        # erreur HTTP (500, 429...) -> exception -> @RETRY réessaie
     hits = r.json()["hits"]
     if len(hits) >= params["hitsPerPage"]:      # l'API plafonne à 1000 : on prévient au lieu de perdre en silence
         print(f"  ATTENTION : '{query}' a atteint 1000 résultats, certains manquent. Réduire le nombre de jours.")

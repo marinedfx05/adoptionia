@@ -1,0 +1,3 @@
+# Les scripts bash tournent sous Linux (serveur, Docker) : fins de ligne Linux (LF) obligatoires,
+# même s'ils sont modifiés sous Windows (sinon : erreur « $'\r': command not found »).
+*.sh text eol=lf
