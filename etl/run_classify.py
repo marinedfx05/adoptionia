@@ -4,6 +4,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from rag.classify import classify
 from etl.load import save_parquet
+from etl.schemas import classified_schema, validate_or_reject
 
 load_dotenv()
 B = os.environ["S3_BUCKET"]
@@ -24,7 +25,10 @@ if __name__ == "__main__":
         rows.append({**row, **{k: out.get(k) for k in FIELDS}})
         print(f"{i}/{len(todo)} -> {out['adkar_stage']}")
         time.sleep(1)
-    result = pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
+    # Contrôle de la sortie du LLM : une réponse hors liste (ex. "error") part dans rejected/ et n'est pas
+    # enregistrée comme classée -> le verbatim sera réessayé automatiquement au prochain lancement
+    new = validate_or_reject(pd.DataFrame(rows), classified_schema, "classified") if rows else pd.DataFrame()
+    result = pd.concat([old, new], ignore_index=True)
     result["friction"] = result["friction"].astype("boolean")   # vrai/faux/inconnu
     save_parquet(result, "clean/classified.parquet")
     print(result["adkar_stage"].value_counts())

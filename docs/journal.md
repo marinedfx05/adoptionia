@@ -17,6 +17,64 @@
 - LLM + RAG car texte libre ; HN car réel, renouvelé, sale ; mots-clés retenus : ChatGPT at work, AI mandate
 - Anthropic Interviewer, sur Hugging Face. : seul jeu qui coche les 4 critères. 1 250 entretiens de vrais professionnels sur l'IA au travail, en texte libre, licence CC-BY (usage autorisé en citant la source), et les participants ont consenti à la publication.
 - Écartés : WORKBank (aucune licence déclarée), ECHO/Reddit (licence floue), et deux jeux Kaggle/Mendeley qui sont synthétiques.
+- Projet final AI fullstack
+
+---
+
+## Jour 1 — Partie 4 : exploration Hacker News (Alexandre, tranche données)
+
+Objectif : choisir les mots-clés pour récupérer, via l'API Algolia de Hacker News, des commentaires où une personne raconte son expérience de l'adoption de l'IA au travail. Ces commentaires seront ensuite classés selon ADKAR.
+
+Détail complet, chiffres et extraits : [`notebooks/explore_hn.ipynb`](notebooks/explore_hn.ipynb).
+
+### Décision
+
+Endpoint `/search_by_date`, 6 mots-clés :
+
+`"my job" AI` · `"my company" AI` · `"my team" AI` · `"my employer" AI` · `"my coworkers" AI` · `"my manager" AI`
+
+La configuration à reprendre dans l'ETL (`MOTS_CLES`, `ENDPOINT`, `FILTRES`) se trouve dans la dernière cellule de code du notebook.
+
+### Comment on a choisi
+
+- 54 mots-clés testés et 4 269 commentaires lus et notés à la main, sans voir le mot-clé qui les avait ramenés (0 = hors sujet, 1 = partiel, 2 = témoignage riche).
+- Ce qui fonctionne : une expression personnelle entre guillemets suivie de « AI ». Score moyen de 31/100, contre 8/100 pour les mots-clés sans guillemets.
+- Les mots-clés pensés pour une étape ADKAR précise (« AI will replace my job », « don't know how to use AI »…) ne fonctionnent pas. Les étapes ADKAR apparaissent dans les témoignages ramenés par les 6 expressions.
+- Chaque mot-clé retenu a été vérifié sur 70 commentaires (deux passes de lecture) : entre 39 et 60 % de commentaires pertinents. Les 6 mots-clés ne partagent que 3 % de doublons.
+
+### Volume attendu
+
+- Environ 5 400 commentaires bruts depuis 2023, dont environ 1 700 pertinents (estimation à ±25 %).
+- Environ 25 nouveaux commentaires pertinents par semaine, donc les 2 000 seront atteints vers fin février 2027.
+- Si on manque de données avant, 4 mots-clés de réserve sont prêts (deuxième passe de lecture à faire avant de les ajouter) : `"my org" AI`, `"my workplace" AI`, `"my boss" AI`, `"our company" AI`.
+
+### Pour l'ETL
+
+- Paramètres : `tags=comment` et `restrictSearchableAttributes=comment_text` (pour ne pas récupérer des commentaires où « AI » n'apparaît que dans le titre du fil).
+- Découper la collecte par tranches de 6 mois : l'API ne renvoie jamais plus de 1 000 résultats par requête.
+- Ne pas se fier à `nbHits` : c'est parfois une estimation fausse. Il faut compter les résultats réellement téléchargés.
+- Une pause de 0,6 s entre deux appels, un timeout de 15 s et 3 essais en cas d'erreur.
+
+### Pour le nettoyage
+
+- Retirer le HTML (`<p>`, `<a>`, `<code>`) et décoder les entités (`&#x27;`, `&gt;`…) avec `html.unescape`. On en trouve dans 85 % des commentaires.
+- Supprimer les citations d'autres commentaires, c'est-à-dire les lignes qui commencent par `>` (18 % des commentaires).
+- Supprimer le champ `author` (pseudo).
+- Dédoublonner sur `objectID`, puis sur le texte normalisé (le même texte est parfois publié sous deux identifiants).
+- Écarter les textes de moins de 150 caractères et les fils « Who is hiring » / « Seeking work ».
+
+### Pour la classification
+
+- Environ la moitié des commentaires collectés sera hors sujet. Il faut d'abord trier « pertinent / pas pertinent », puis classer selon ADKAR.
+- Les notes manuelles (environ 4 800 commentaires, fichier `data/notes_pertinence.json`) peuvent servir de jeu de test étiqueté. Elles ne sont pas sur Git : demander le fichier à Alexandre.
+
+### Limites à assumer
+
+- Population : surtout des développeurs anglophones de la tech, plutôt critiques envers l'IA.
+- Les étapes Knowledge et Reinforcement sont peu représentées. Ability (la mise en pratique qui échoue) domine.
+- Notation faite par une seule personne. Un deuxième annotateur sur une centaine de commentaires renforcerait le résultat.
+- Les témoignages pertinents sont surtout récents (2025-2026). Avant 2025, seul un commentaire sur cinq est utile environ.
+
 **Chiffres :** 
 - Mots-clés retenus : 6 expressions personnelles entre guillemets suivies de « AI » : "my job", "my company", "my team", "my employer", "my coworkers", "my manager". Elles ont été choisies parmi 54 mots-clés testés, après la lecture et la notation manuelle de 4 269 commentaires (voir notebooks/explore_hn.ipynb).
 **Problème rencontré + solution :** 
@@ -36,6 +94,8 @@
 - Région `eu-north-1` (Stockholm) : imposée par la nouvelle console « projets » d'AWS (non modifiable) ; données en Union européenne, donc conformes au RGPD.
 - Ingestion idempotente (`already_in_s3`) : relancer le script ne crée pas de doublons, ce qui est indispensable pour le CRON nocturne du J7.
 - On garde les données brutes telles quelles dans `raw/` : le nettoyage se fait au J3 dans `clean/`, et on peut toujours revenir à la source.
+- https://docs.google.com/spreadsheets/d/1W936TQeUWrjJgbOS5q2qEh7ce0rEgzYP/edit?usp=sharing&ouid=112029323168542978884&rtpof=true&sd=true Pour créer le guide, j'ai repris les commentaires clean du dataset HN et j'ai créé ensuite dans adkar_guide.md toutes les actions à proposer au manager suivant chaque problématique et les signaux que l'on reçoit. 
+
 **Chiffres :**
 - 470 fichiers dans raw/hn/ après le 1er lancement (objectif ≥ 300).
 - 2e lancement : 496 « déjà présent », 0 nouveaux (preuve : pas de doublons).
@@ -265,7 +325,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - `/metrics` en local (premier test) : 6 requêtes, 0 % d'erreur, latence moyenne 188 ms, p95 834 ms ; `/stats` est la route la plus lente (environ 1,1 s, lecture S3).
 - Alertes : 15 scénarios testés sur une fausse API (API éteinte, erreurs 20 et 50 %, p95 16 et 20 s, `/metrics` absente, pipeline en échec…) : tous OK ; vrai message reçu dans `#alertes`.
 - Premier contrôle qualité (Mac, bucket de dev) : exactitude 44 % (référence 54 %, juste à la limite du seuil d'alerte), plus grand écart de répartition 10 %, réponses en erreur 0 %. Coût : environ 3 centimes pour 90 appels au LLM.
-- Délai entre l'arrêt de l'API et la réception de l'alerte Discord : [1.12 min].
+- Délai entre l'arrêt de l'API et la réception de l'alerte Discord : 1min12s.
 
 **Problème rencontré + solution :**
 - L'exactitude baisse de 10 points au premier contrôle : bruit possible (90 textes, environ 1 point par verbatim, et le LLM n'est pas parfaitement déterministe même à `temperature=0`) ou changement du modèle derrière l'API. Le contrôle lancé sur le serveur (étape 8) sert de deuxième mesure.
@@ -273,6 +333,6 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Sur le serveur, `docker compose run --rm` ne conserve pas les runs MLflow (`mlruns/` et `mlflow.db` ne sont pas montés en volume) : seul `logs/quality.log` garde l'historique. `mlflow.db` ajouté au `.gitignore`.
 - Modifications des logs commencées par erreur sur la branche du diagramme → nouvelle branche `63-logs-metriques` créée avant le commit (rien n'était encore commité).
 - Pour tester `POST /action-plan` dans `/docs`, l'étape par défaut (`"string"`) renvoie une erreur 400 : c'est la validation prévue, il faut une vraie étape ADKAR.
-- /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #..), repéré par Florian lors du déploiement.
+- /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #86), repéré par Florian lors du déploiement.
 
 **Preuve :** `docs/img/j8_monitoring.png`, `docs/img/j8_mlflow_quality.png`, capture de l'alerte Discord après `docker compose stop api`, `crontab -l` (3 lignes), PR #81, #82, #83
