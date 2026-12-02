@@ -85,9 +85,12 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 ✍️ Alexandre · 👀 Marine
 
 **Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %).
+
 **Comment ça marche :** un contrôle Pandera (`etl/schemas.py`) vérifie les données à 3 endroits : le brut (`raw`), le propre (`clean`) et la réponse du LLM (`classified`). Une ligne invalide ne fait pas planter le pipeline : elle est mise de côté dans `rejected/` (notre Dead Letter Queue), avec la raison du rejet, et le reste continue. En temps normal : **0 rejet** (512 bruts, 486 propres, 477 classés le 01/12).
 
-**Diagnostic :**  grep "lignes rejetées" logs/etl.log | tail -n 5     # quelle couche, combien, quelles raisons
+**Diagnostic :**
+
+    grep "lignes rejetées" logs/etl.log | tail -n 5     # quelle couche, combien, quelles raisons
 
 Pour le détail : console S3 → bucket `adoptionia-prod-md` → dossier `rejected/` → téléchargez le dernier fichier, nommé `<couche>_<date>_<heure>.parquet`. Lisez-le sur votre Mac :
 
