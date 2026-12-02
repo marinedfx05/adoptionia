@@ -12,12 +12,15 @@ S3 raw/hn/<objectID>.json      ← copie exacte de la réponse de l'API (+ _quer
    │  python -m etl.run_clean  (extract.py → transform.py → load.py)
    ▼
 S3 clean/verbatims.parquet     ← verbatims propres et anonymisés
+   │  python -m etl.run_classify  (LLM + guide ADKAR, 200 nouveaux verbatims au maximum par lancement)
+   ▼
+S3 clean/classified.parquet    ← les mêmes verbatims, avec leur étape ADKAR
    │  python -m rag.index
    ▼
 ChromaDB data/chroma           ← collections « verbatims » et « adkar_knowledge »
 ```
 
-`python -m etl.rebuild` refait les deux dernières flèches depuis la zone brute.
+`python -m etl.rebuild` refait le fichier propre et la base vectorielle depuis la zone brute. Il faut ensuite relancer `etl.run_classify`, puis `rag.index`, pour retrouver les étapes ADKAR.
 
 ## Zone brute : S3 raw/hn/
 
@@ -42,6 +45,22 @@ Un fichier JSON par commentaire, nommé par son `objectID` : relancer l'ingestio
 | ingested_on | date (UTC) | _ingested_at, ajouté à l'ingestion | converti en date UTC |
 | lang | texte | calculé | détection automatique (langdetect, résultat stable) ; on garde en et fr |
 
+## Fichier classé : clean/classified.parquet
+
+Toutes les colonnes de `clean/verbatims.parquet`, plus la réponse du LLM (`rag/classify.py`) :
+
+| Champ | Type | Contenu |
+| --- | --- | --- |
+| adkar_stage | texte | Awareness, Desire, Knowledge, Ability, Reinforcement ou none (hors sujet) |
+| friction | vrai / faux / inconnu | le verbatim décrit-il un frein ? |
+| theme | texte | thème en 3 à 5 mots, écrit librement par le LLM |
+| sentiment | texte | negatif, neutre ou positif |
+| justification | texte | une phrase qui explique le choix |
+| prompt_version | texte | version du prompt utilisée (ex. v2) |
+
+Un verbatim déjà classé n'est pas reclassé. Une réponse invalide part dans `rejected/` et le verbatim est réessayé au lancement suivant.
+Limite connue : le nom du modèle n'est pas enregistré. Après un changement de modèle, il faut donc tout reclasser.
+
 ## Règles de filtrage (dans l'ordre d'etl/transform.py)
 
 | # | Règle | Pourquoi | Lignes restantes (25/11/2026) |
@@ -61,10 +80,10 @@ Tests : `pytest -v` (tests/test_transform.py, 10 tests) vérifie chaque règle.
 
 | Collection | Contenu | Identifiant | Origine |
 | --- | --- | --- | --- |
-| verbatims | morceaux de `text` (texte entier si ≤ 800 caractères, sinon morceaux de 500 avec 50 de chevauchement) + embedding text-embedding-3-small (1 536 nombres) | `<verbatim_id>_<n° du morceau>` | clean/verbatims.parquet |
+| verbatims | morceaux de `text` (texte entier si ≤ 800 caractères, sinon morceaux de 500 avec 50 de chevauchement) + embedding text-embedding-3-small (1 536 nombres) | `<verbatim_id>_<n° du morceau>` | clean/classified.parquet |
 | adkar_knowledge | une section par étape ADKAR (titre `## …`) + embedding | `kb_<n°>` | knowledge/adkar_guide.md (rédigé par l'équipe) |
 
-Métadonnées de chaque morceau de verbatim : verbatim_id, source, lang, created_on.
+Métadonnées de chaque morceau de verbatim : verbatim_id, source, lang, adkar_stage, created_on.
 L'indexation utilise un `upsert` : relancer `python -m rag.index` ne crée aucun doublon.
 
 ## Données personnelles
@@ -72,7 +91,7 @@ L'indexation utilise un `upsert` : relancer `python -m rag.index` ne crée aucun
 - Pseudos : jamais en clair après la zone brute (empreinte salée).
 - E-mails, URLs, mentions : masqués dans `text` et `context`.
 - Limite connue : les noms propres écrits dans un texte ne sont pas masqués (il faudrait un outil de reconnaissance des noms, piste J9).
-- Seuls des textes déjà anonymisés sont envoyés à l'API d'embeddings.
+- Seuls des verbatims déjà anonymisés sont envoyés à l'API d'embeddings et au LLM, y compris ceux saisis sur la page « Analyser un verbatim ».
 
 
 
@@ -80,7 +99,7 @@ L'indexation utilise un `upsert` : relancer `python -m rag.index` ne crée aucun
 
 | Ce qu'affiche l'app | Calculé par | À partir de | Source d'origine |
 | --- | --- | --- | --- |
-| "Blocage principal : Desire 44 %" | route /stats (part de adkar_stage parmi les frictions) | clean/classified.parquet | LLM appliqué à text, issu de comment_text (API HN) |
+| "Blocage principal : Desire, 32 % des frictions" (au 02/12) | route /stats (part de adkar_stage parmi les frictions) | clean/classified.parquet | LLM appliqué à text, issu de comment_text (API HN) |
 | Top 5 des thèmes | route /stats (theme le plus fréquent) | clean/classified.parquet | LLM, champ theme |
 | Plan d'action | route /action-plan | 8 morceaux ChromaDB "verbatims" de l'étape + 2 sections "adkar_knowledge" | API HN + knowledge/adkar_guide.md (rédigé par l'équipe) |
 | Identifiant cité [hn_412] | métadonnée ChromaDB verbatim_id | clean/verbatims.parquet | objectID de l'API HN |

@@ -13,7 +13,9 @@ Ce document explique **quelles données** le projet utilise, **pourquoi** nous l
 
 ---
 
-## 2. Source secondaire (« enquête ») : Anthropic Interviewer ✅
+## 2. Source secondaire (« enquête ») : Anthropic Interviewer (prévue, non intégrée)
+
+> **État au 02/12/2026 :** cette source a été choisie et ses fichiers sont copiés dans le bucket de développement (`raw/survey/`), mais le pipeline ne les utilise pas. Tous les résultats du projet viennent de Hacker News. Son intégration est une prochaine étape.
 
 | | |
 | --- | --- |
@@ -39,7 +41,7 @@ Ce document explique **quelles données** le projet utilise, **pourquoi** nous l
 1. **Seul candidat qui coche les 4 critères à la fois.**
 2. **Complémentaire de Hacker News :** HN = réactions spontanées, surtout de développeurs ; Interviewer = entretiens guidés auprès d'un public plus large (population active générale, créatifs, scientifiques).
 3. **Très adapté à ADKAR :** les questions abordent la compréhension, l'envie, les compétences, les difficultés concrètes et la place de l'IA dans l'équipe.
-4. **Un second format pour l'ETL :** dialogue à découper (on ne garde que les réponses « User »), alors que HN fournit du HTML en JSON. Cela démontre que notre pipeline gère deux formats.
+4. **Un second format pour l'ETL :** dialogue à découper (on ne garde que les réponses « User »), alors que HN fournit du HTML en JSON. Cela montrerait que notre pipeline gère deux formats.
 
 ### Limites assumées
 
@@ -67,6 +69,6 @@ Ce document explique **quelles données** le projet utilise, **pourquoi** nous l
 
 ## 4. Règles communes aux deux sources
 
-- **Anonymisation :** les pseudos (`author` côté HN) sont supprimés ou hachés dans `etl/transform.py` ; aucune donnée nominative dans `clean/`.
+- **Anonymisation :** les pseudos (`author` côté HN) sont hachés (remplacés par une empreinte) dans `etl/transform.py` ; aucune donnée nominative dans `clean/`.
 - **Pas d'évaluation individuelle** des personnes (voir « Hors périmètre » de la charte).
 - **Citation des sources** dans le README et dans l'interface finale.

@@ -7,7 +7,7 @@ et génère des **plans d'action appuyés sur de vrais verbatims**, cités et v�
 **Équipe :** Alexandra, Alexandre, Florian, Marine — Jedha, formation AI Fullstack
 
 
-![Tableau de bord](docs/img/j6_dashboard.png)
+![Tableau de bord](docs/img/j10_dashboard.png)
 
 ## Le problème
 Un manager qui déploie un outil d'IA reçoit des dizaines de retours en texte libre sans savoir où l'équipe bloque.
@@ -29,17 +29,19 @@ Les lire et les trier prend environ une journée, et les actions sont choisies �
 ## Résultats
 | Mesure | Valeur |
 | --- | --- |
-| Exactitude de la classification ADKAR (90 verbatims annotés) | 54 % (prompt v2 ; 49 % en v1) |
+| Exactitude de la classification ADKAR (90 verbatims annotés) | environ 70 % avec `gpt-4.1`, le modèle en production (63 et 62 sur 90, deux essais) ; 54 % avec `gpt-4.1-mini`, notre premier modèle |
+| Référence à battre : répondre toujours « hors sujet » | 59 % (53 des 90 verbatims sont hors sujet) |
+| Bonne étape trouvée sur les 37 vrais freins | 16 sur 37 avec `gpt-4.1` : c'est notre principale marge de progrès |
 | Note des plans d'action (grille sur 5, 10 plans, 3 correcteurs) | 4,3 / 5 (pertinent 4,6 · actionnable 4,5 · fondé 4,0) |
 | Pertinence de la recherche sémantique | 7 / 15 en anglais (3 / 10 en français) |
-| Données en production | 200 verbatims, 95 frictions ; blocage principal : Desire (44 %) |
-| Latence p95 (premier test en local) | 0,8 s |
+| Données en production | au 02/12 : 236 verbatims, 94 frictions ; trois blocages presque à égalité : Desire 32 %, Awareness 30 %, Ability 27 % (Reinforcement 7 %, Knowledge 4 %) |
+| Durée d'un plan d'action en production (02/12, 6 plans) | moins de 10 s avec `gpt-4.1` (5 plans sur 6 entre 4 et 6 s) ; avant, avec `gpt-4.1-mini`, la latence p95 de l'application était d'environ 15 s |
 | Délai d'alerte quand l'API tombe | 1 min 12 s |
-| Tests automatiques | 19 tests (pytest) |
-| Coût du projet | 0 € payé : ~2 $ AWS couverts par les crédits + 0,44 € de LLM (plafond Jedha : 10 €) |
+| Tests automatiques | 33 tests (pytest) |
+| Coût du projet | 0 € payé : ~2 $ AWS couverts par les crédits + 1,23 € de LLM sur la clé de production au 02/12, reclassement avec `gpt-4.1` compris (plafond Jedha : 10 €) |
 
 ## Sécurité et données personnelles
-- Anonymisation dès le nettoyage : pseudos remplacés par une empreinte, e-mails, URLs et mentions masqués ; aucun texte de verbatim dans les logs.
+- Anonymisation dès le nettoyage : pseudos remplacés par une empreinte, e-mails, URLs et mentions masqués, y compris dans les textes saisis sur la page « Analyser un verbatim » ; aucun texte de verbatim dans les logs.
 - Aucun secret dans le dépôt ni dans l'image Docker (`.env` ignoré par Git et par Docker).
 - Le serveur n'a aucune clé AWS : il utilise un rôle IAM limité à son seul bucket.
 - Pare-feu minimal : seule l'interface (port 8501) est publique ; SSH réservé à l'équipe ; API joignable uniquement depuis le serveur.
@@ -88,7 +90,12 @@ Infrastructure : `infra/` (Terraform). Installation du serveur, CRON et dépanna
 
 ## Limites
 Les témoignages viennent de Hacker News (surtout des développeurs anglophones) : ce ne sont pas les salariés d'une entreprise.
-L'architecture est prête pour une vraie enquête interne : seule l'étape de collecte changerait.
+L'architecture est prête pour une vraie enquête interne : il faudrait adapter la collecte et le nettoyage.
+
+Le jeu de test est petit (90 verbatims, donc 1 verbatim ≈ 1 point) et il a aussi servi à régler le prompt : l'exactitude sur de nouveaux textes peut être plus basse.
+La note des plans d'action (4,3 / 5) a été donnée à des plans écrits par `gpt-4.1-mini`.
+Les thèmes sont écrits librement par le LLM : presque chaque verbatim a le sien, donc la liste « Thèmes les plus fréquents » dit peu de choses pour l'instant.
+Une deuxième source, Anthropic Interviewer, a été étudiée mais n'est pas encore intégrée (voir [Sources de données](docs/sources_donnees.md)).
 
 ## Documentation
 - [Charte](docs/charte.md) · [Sources de données](docs/sources_donnees.md) · [Runbook](docs/runbook.md) · [Lignée des données](docs/lineage.md) · [Journal](docs/journal.md)
