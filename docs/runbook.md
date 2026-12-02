@@ -3,8 +3,7 @@
 Ce document dit quoi faire quand quelque chose ne va pas, **sans avoir besoin de l'équipe d'origine**.
 Chaque fiche suit le même ordre : **Symptôme → Diagnostic → Réparation → Vérification**.
 
-> Répartition : ✍️ = rédige / complète la fiche · 👀 = la relit en la suivant pas à pas.
-> Une fois la relecture faite, supprimez ces lignes ✍️ / 👀.
+> 👀 = fiche que la personne doit encore relire en la suivant pas à pas. Une fois la relecture faite, supprimez la ligne 👀.
 
 ## Avant tout : se connecter au serveur
 
@@ -43,7 +42,7 @@ Tâches planifiées (`crontab -l`) :
 
 **Diagnostic :**
 
-    docker compose ps                      # un service est-il "exited" ?
+    docker compose ps -a                   # un service est-il "Exited" ou "Restarting" ? (sans -a, les services arrêtés sont cachés)
     docker compose logs --tail 50 api      # lire la dernière erreur
     docker compose logs --tail 50 ui
     free -h                                # mémoire pleine ?
@@ -51,7 +50,8 @@ Tâches planifiées (`crontab -l`) :
 
 **Réparation :**
 
-    docker compose up -d
+    docker compose up -d                   # relance les services arrêtés
+    docker compose restart api             # si le service est "Up" mais ne répond plus (ou : restart ui)
 
 Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
 
@@ -69,7 +69,7 @@ Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
 
 Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexation.
 - `Échec (...), nouvel essai n°2...` puis `n°3...` : l'API Hacker News ou le LLM ne répondait pas. Chaque appel est réessayé 3 fois (attente de 2 s, puis 4 s). Si le pipeline a échoué malgré tout, la panne a duré plus longtemps : relancez plus tard.
-- `[raw] structure invalide, rien n'est écrit : ...` : le format des données Hacker News a changé (une colonne a disparu). Rien n'a été écrit dans S3 : voir fiche 3.
+- `[raw] structure invalide, rien n'est écrit : ...` : le format des données Hacker News a changé (l'identifiant `objectID` a disparu). Le fichier propre n'a pas été modifié : voir fiche 3.
 
 **Réparation :** corriger la cause, puis relancer à la main :
 
@@ -77,26 +77,34 @@ Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexa
 
 Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
+**Panne de plus de 2 jours :** le pipeline ne collecte que les 2 derniers jours. Rattrapez d'abord les jours manqués (ici 7 jours), puis relancez le pipeline :
+
+    docker compose run --rm api python etl/ingest.py 7
+
 **Vérification :** la dernière ligne de `logs/etl.log` est `=== Fin du pipeline … (durée : … s) ===`.
 
 ---
 
 ## 3. Beaucoup de lignes dans rejected/
-✍️ Alexandre · 👀 Marine
+👀 Marine
 
-**Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %).
+**Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %), ou des rejets `raw` qui augmentent chaque nuit dans `logs/etl.log`.
 
 **Comment ça marche :** un contrôle Pandera (`etl/schemas.py`) vérifie les données à 3 endroits : le brut (`raw`), le propre (`clean`) et la réponse du LLM (`classified`). Une ligne invalide ne fait pas planter le pipeline : elle est mise de côté dans `rejected/` (notre Dead Letter Queue), avec la raison du rejet, et le reste continue. En temps normal : **0 rejet** (512 bruts, 486 propres, 477 classés le 01/12).
+
+**Attention, limite connue :** le pourcentage est calculé sur **tout** l'historique, relu chaque nuit. Si la source change de format, les quelques nouveaux fichiers cassés (10 sur 510 = 2 %) ne déclenchent pas l'alerte tout de suite. Le nombre de rejets dans le journal est donc le premier signe à regarder. Une ligne `raw` invalide est aussi rejetée à nouveau chaque nuit : c'est normal.
 
 **Diagnostic :**
 
     grep "lignes rejetées" logs/etl.log | tail -n 5     # quelle couche, combien, quelles raisons
 
-Pour le détail : console S3 → bucket `adoptionia-prod-md` → dossier `rejected/` → téléchargez le dernier fichier, nommé `<couche>_<date>_<heure>.parquet`. Lisez-le sur votre Mac :
+Pour le détail : console S3 → bucket `adoptionia-prod-md` → dossier `rejected/` → téléchargez le dernier fichier, nommé `<couche>_<date>_<heure>.parquet`. Lisez-le sur votre poste, dans l'environnement Python du projet :
 
     python -c "import pandas as pd, sys; print(pd.read_parquet(sys.argv[1])['reject_reason'].value_counts())" <fichier>.parquet
 
 La colonne `reject_reason` indique la colonne et la règle en cause, par exemple `comment_text : not_nullable` (texte vide) ou `text : str_length(30, 3000)` (texte trop court ou trop long).
+
+Les fichiers `raw_…` contiennent les pseudos en clair (rejet avant anonymisation) : ne les partagez pas et supprimez-les de votre poste après lecture.
 
 **Réparation :**
 - **Quelques lignes rejetées :** rien à faire, c'est le rôle de la zone des rejets.
@@ -104,21 +112,24 @@ La colonne `reject_reason` indique la colonne et la règle en cause, par exemple
 - **Beaucoup de rejets `raw` :** la source a sûrement changé de format. Adaptez `etl/transform.py` ou `etl/schemas.py` (Pull Request), puis appliquez la fiche 6 et reconstruisez :
 
       docker compose run --rm api python -m etl.rebuild
+      docker compose run --rm api python -m etl.run_classify
+      docker compose run --rm api python -m rag.index
 
-  La reconstruction applique les mêmes contrôles que le pipeline.
+  La reconstruction applique les mêmes contrôles que le pipeline. **Ne sautez pas `rag.index`** : après `etl.rebuild` seul, la base vectorielle ne connaît plus les étapes ADKAR et les plans d'action renvoient une erreur 500.
 
-**Vérification :** le pipeline suivant affiche moins de 20 % de rejets.
+**Vérification :** au pipeline suivant, `logs/etl.log` affiche `[raw] 0 lignes rejetées sur …`, et un plan d'action se génère depuis l'interface.
 
 ---
 
 ## 4. Erreurs du LLM (401 ou 429)
-· 👀 Alexandre
 
-**Symptôme :** `/analyze` ou `/action-plan` renvoient une erreur 500 ; la classification de la nuit échoue.
+**Symptôme :** `/action-plan` renvoie une erreur 500 ; `/analyze` renvoie une erreur 500 ou l'étape `error` ; la classification de la nuit échoue, ou ses lignes partent dans `rejected/` (fiche 3).
 
 **Diagnostic :**
 
-    docker compose logs --tail 50 api | grep -i -E "401|429"
+    docker compose logs --tail 200 api | grep -E "401|429"     # l'application
+    tail -n 200 logs/etl.log | grep -E "401|429"               # le pipeline de la nuit
+
 Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur dans les logs veut dire que les 3 essais ont échoué.
 
 **Réparation :**
@@ -144,7 +155,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
 **Réparation :** fixer une version précise du modèle dans `LLM_MODEL`, ou ajuster le prompt (nouvelle `PROMPT_VERSION`), puis relancer le contrôle :
 
-docker compose run --rm api python -m monitoring.quality_check 2>&1 | tee -a logs/quality.log
+    docker compose run --rm api python -m monitoring.quality_check 2>&1 | tee -a logs/quality.log
 
 Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` et mettez à jour `BASELINE_ACC` dans `monitoring/quality_check.py`.
 
@@ -153,17 +164,16 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 ---
 
 ## 6. Mettre en production une nouvelle version du code
- · 👀 Alexandre
 
 **Quand :** après la fusion d'une Pull Request sur `main`.
 
     cd ~/adoptionia
     git pull
-    docker compose build          # obligatoire si requirements.txt a changé (ex. pandera, tenacity)
+    docker compose build          # toujours obligatoire : le code est copié dans l'image
     docker compose up -d
 
 **Vérification :**
-- `docker compose ps` montre `api` et `ui` en `running` ;
+- `docker compose ps` montre `api` et `ui` en `Up` ;
 - l'interface et la page *Monitoring* s'ouvrent ;
 - si le code de l'ETL a changé, lancez le nettoyage une fois : `docker compose run --rm api python -m etl.run_clean`. Il doit afficher `[raw] 0 lignes rejetées sur …` et `[clean] 0 lignes rejetées sur …`.
 
@@ -181,9 +191,9 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 **Réparation :**
 - **Instance arrêtée :** *État de l'instance → Démarrer*. **L'IP publique change** : notez la nouvelle (colonne « Adresse IPv4 publique »), mettez à jour ce runbook, le README et prévenez l'équipe. Les conteneurs redémarrent seuls.
 - **Votre IP a changé :** voir fiche 9.
-- **Si un service est "exited" :** `docker compose up -d`
+- **Si un service est "Exited" (`docker compose ps -a`) :** `docker compose up -d`
 
-**Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `running`.
+**Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `Up`.
 
 ---
 
@@ -235,8 +245,9 @@ Pas de clé AWS : le serveur utilise son rôle IAM. `HASH_SALT` est obligatoire 
 ```
 docker compose run --rm api python etl/ingest.py 30
 docker compose run --rm api python -m etl.run_clean
+docker compose run --rm api python -m rag.index          # 1er passage : le guide ADKAR, dont la classification a besoin
 docker compose run --rm api python -m etl.run_classify
-docker compose run --rm api python -m rag.index
+docker compose run --rm api python -m rag.index          # 2e passage : ajoute l'étape ADKAR de chaque verbatim
 ```
 
 Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `rag.index`.
@@ -277,7 +288,6 @@ Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `r
 ---
 
 ## 10. Terraform veut détruire ou recréer le serveur
- · 👀 Alexandre
 
 **Symptôme :** `terraform plan` ou `apply` affiche `1 to add, 1 to destroy`, ou `forces replacement`.
 
