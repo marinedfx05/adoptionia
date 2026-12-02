@@ -7,6 +7,7 @@ from monitoring.logger import log_event
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from etl.transform import anonymize
 from rag.classify import classify
 from rag.plan import make_plan
 
@@ -47,7 +48,7 @@ def health():
 @app.post("/analyze")
 def analyze(v: VerbatimIn):
     """Classe un nouveau verbatim selon ADKAR."""
-    out = classify(v.text)
+    out = classify(anonymize(v.text))                 # e-mails, liens et @pseudos masqués avant l'envoi au LLM
     log_event(event="prediction", adkar_stage=out.get("adkar_stage"), prompt_version=out.get("prompt_version"))
     return out
 

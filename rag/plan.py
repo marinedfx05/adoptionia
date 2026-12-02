@@ -2,7 +2,6 @@
 Prérequis : verbatims classés (etl/run_classify.py) puis base réindexée (python -m rag.index).
 Lancer depuis la racine du projet : python -m rag.plan"""
 import re
-import time
 from rag.embedder import embed
 from rag.store import get_collection
 from rag.llm import ask
@@ -45,18 +44,6 @@ def find_verbatims(q_vec: list, stage: str) -> tuple:
     return sources, extraits
 
 
-def ask_with_retry(prompt: str, temperature: float, tries: int = 3) -> str:
-    """Appel au LLM avec nouvel essai en cas de coupure passagère (ex. erreur 429)."""
-    for attempt in range(1, tries + 1):
-        try:
-            return ask(prompt, temperature=temperature) or ""     # "" si le LLM renvoie une réponse vide
-        except Exception as e:
-            if attempt == tries:
-                raise
-            print(f"Erreur du LLM ({e.__class__.__name__}), nouvel essai dans {5 * attempt} s")
-            time.sleep(5 * attempt)
-
-
 def make_plan(stage: str, question: str = "Comment débloquer l'adoption ?") -> dict:
     if stage not in STAGES:
         raise ValueError(f"Étape inconnue : {stage!r}. Choisir parmi {STAGES}.")
@@ -73,7 +60,8 @@ def make_plan(stage: str, question: str = "Comment débloquer l'adoption ?") -> 
     prompt = PLAN_PROMPT.format(stage=stage, question=question,
                                 guide="\n---\n".join(guide["documents"][0]),
                                 verbatims=verbatims_txt)
-    plan = ask_with_retry(prompt, temperature=0.4)    # 0,4 : un peu de variété pour rédiger
+    # 0,4 : un peu de variété pour rédiger. Les réessais sont déjà faits dans ask() (3 essais au maximum)
+    plan = ask(prompt, temperature=0.4) or ""         # "" si le LLM renvoie une réponse vide
 
     # Contrôle « Fondé » : tout identifiant cité doit figurer dans les sources fournies
     fournis = {s["verbatim_id"] for s in sources}
