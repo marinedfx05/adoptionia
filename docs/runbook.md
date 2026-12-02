@@ -3,7 +3,6 @@
 Ce document dit quoi faire quand quelque chose ne va pas, **sans avoir besoin de l'équipe d'origine**.
 Chaque fiche suit le même ordre : **Symptôme → Diagnostic → Réparation → Vérification**.
 
-> 👀 = fiche que la personne doit encore relire en la suivant pas à pas. Une fois la relecture faite, supprimez la ligne 👀.
 
 ## Avant tout : se connecter au serveur
 
@@ -86,7 +85,6 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 ---
 
 ## 3. Beaucoup de lignes dans rejected/
-👀 Marine
 
 **Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %), ou des rejets `raw` qui augmentent chaque nuit dans `logs/etl.log`.
 
@@ -180,7 +178,6 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 ---
 
 ## 7. Le serveur a redémarré, ou SSH ne répond plus
-👀 Marine
 
 **Symptôme :** `ssh` affiche `Operation timed out`, ou l'application est injoignable depuis tout le monde.
 
@@ -192,6 +189,8 @@ Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` 
 - **Instance arrêtée :** *État de l'instance → Démarrer*. **L'IP publique change** : notez la nouvelle (colonne « Adresse IPv4 publique »), mettez à jour ce runbook, le README et prévenez l'équipe. Les conteneurs redémarrent seuls.
 - **Votre IP a changé :** voir fiche 9.
 - **Si un service est "Exited" (`docker compose ps -a`) :** `docker compose up -d`
+- **Si aucun conteneur ne tourne après un redémarrage :** Docker ne s'est peut-être pas lancé au démarrage. Vérifiez avec `sudo systemctl is-enabled docker` ; si la réponse n'est pas `enabled`, tapez `sudo systemctl enable --now docker`, puis `docker compose up -d`.
+- **SSH bloqué mais l'instance tourne :** passez par Session Manager (voir « Avant tout ») pour entrer quand même sur le serveur.
 
 **Vérification :** `ssh` fonctionne ; `docker compose ps` montre deux services `Up`.
 
@@ -354,4 +353,4 @@ Ordre de grandeur normal : le serveur t3.small coûte environ 0,50 $ par jour, e
 
 ---
 
-*Dernière mise à jour : [01/12/2026] — relu par : [Marine, Florian, Alexandra, Alexandre]*
+*Dernière mise à jour : 02/12/2026 — relu par : Marine, Florian, Alexandra, Alexandre-Arthur*
