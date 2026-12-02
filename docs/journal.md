@@ -372,3 +372,42 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - À savoir : `classify()` garde sa propre boucle de 2 essais (JSON invalide), donc un verbatim peut coûter jusqu'à 6 appels en cas de panne durable ; `rag/embedder.py` garde les réessais par défaut du SDK.
 
 **Preuve :** `docs/img/j9_retry.png`, `docs/img/j9_dlq.png`, captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94, #96
+
+
+## J10 — 02/12/2026
+
+**Fait :**
+- Marine : définition courte de chaque étape ADKAR affichée dans l'interface, à la demande de la formatrice (ex. « Desire : n'a pas envie d'utiliser l'IA »), sur le tableau de bord, la page Plan d'action et la page Analyser (PR #99) ; mise à jour finale du serveur (`git pull`, `docker compose build`, `up -d`) avec tout `main` : contrôles Pandera (#96), réessais (#94), définitions (#99) (Closes #74) ; dépôt GitHub rendu public après vérification de tout l'historique (aucun secret) ; présentation ramenée à 6 minutes (9 slides présentées + annexes masquées, texte à dire chronométré dans les notes de l'orateur).
+- Florian : déploiement de la surveillance confirmé sur le serveur (Closes #73) ; vidéo de production de 2-3 minutes filmée sur son Mac (EC2, S3, Terraform, application, CRON, monitoring et alerte) [à compléter : durée, lien Google Drive] (Closes #72).
+- Alexandra : relecture du runbook (fiches 2, 4, 5, 8, 11, 13)
+- Les quatre : répétition de la présentation, chacun·e en entier, chronométrée [à compléter : durées obtenues] ; questions du jury travaillées.
+
+**Choix + pourquoi :**
+- Présentation en 6 minutes : 9 slides présentées (environ 40 s chacune), avec une démo en captures plutôt qu'en direct (plus rapide, sans risque de panne). Les slides détaillées (équipe, données, monitoring, robustesse, coûts, pilotage) sont gardées en annexe, masquées, pour répondre aux questions du jury.
+- Vidéo filmée par une seule personne, sur son propre Mac : on travaille à distance, et une seule voix évite de synchroniser deux personnes. Le « No changes » de Terraform est montré par la capture du J7, car l'état Terraform n'existe que sur le Mac de Marine.
+- Définitions ADKAR ajoutées seulement à l'affichage (`format_func`) : le nom envoyé à l'API ne change pas, donc aucun risque pour la classification ni pour le pipeline.
+- Dépôt public : le jury et la formatrice peuvent ouvrir les liens (jeu de test, sources des données) sans invitation.
+
+**Chiffres :**
+- GitHub : 57 Pull Requests, dont 51 fusionnées ; 42 issues, dont 39 fermées ; 136 commits sur `main`.
+- Production : 200 verbatims, 95 frictions, blocage principal Desire (44 %).
+- Qualité : 54 % de bonne classification (49 % en v1), plans d'action notés 4,3 / 5.
+- Coût total du projet : 0 € payé (environ 2 $ d'AWS couverts par les crédits, 0,44 € de LLM sur 10 €).
+- Répétitions : 2 
+
+**Problème rencontré + solution :**
+- Plusieurs lignes collées d'un coup après `ssh` : seule la connexion s'est faite, les commandes suivantes ont été perdues → sur le serveur, une commande à la fois.
+- Présentation de 16 slides beaucoup trop longue pour 6 minutes → fusion des slides Données + ETL et Infrastructure + Monitoring + Robustesse ; le reste en annexe.
+- [à compléter : problème pendant la vidéo ou la répétition, s'il y en a eu].
+
+**Rétrospective du Sprint 3 (J8-J10) :**
+- Ce qui a marché : la surveillance a été testée en conditions réelles (vraie panne, alerte reçue en 1 min 12 s) ; les contrôles Pandera et les réessais ont été ajoutés sans rien casser (0 rejet sur les vraies données) ; le runbook a été relu en suivant les fiches pas à pas.
+- Ce qui a coincé : plusieurs PR ouvertes en même temps sur les mêmes fichiers (README, journal, lignée) ont créé des conflits ; une branche modifiée à la fois sur GitHub et sur le Mac a bloqué un `push`.
+- À refaire autrement : une seule personne à la fois sur un même fichier de documentation, et `git pull` systématique avant de commencer.
+
+**Rétrospective du projet entier :**
+- Ce qui a marché : un journal de bord tenu chaque jour, qui a servi de source unique pour le README, la présentation et les réponses au jury ; des PR relues avant fusion (51 fusionnées) ; une chaîne complète en production dès le J7, améliorée ensuite plutôt que construite à la fin ; aucun secret publié sur GitHub.
+- Ce qui a coincé : annoter le jeu de test et noter les plans prend plus de temps que prévu ; la recherche en français reste faible (3 / 10) car les verbatims sont en anglais ; une seule personne détient l'état Terraform.
+- Ce qu'on referait autrement : annoter avant d'écrire le prompt et faire annoter les mêmes verbatims par deux personnes pour mesurer leur accord ; installer Docker plus tôt ; stocker l'état Terraform dans S3 pour que toute l'équipe puisse l'utiliser ; choisir dès le départ une source de données plus proche d'une vraie entreprise.
+
+**Preuve :** vidéo de production (https://drive.google.com/drive/folders/17Z61ui7J4cfk8hn-hvnR46MipZ86BM8B), présentation `adoptionia_soutenance_v2` sur Google Drive, application en ligne http://13.53.235.169:8501, PR #95, #97, #98, #99 ; issues #73, #74 fermées.
