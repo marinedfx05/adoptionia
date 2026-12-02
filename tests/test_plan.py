@@ -3,7 +3,9 @@ et ChromaDB sont remplacés par de faux objets. Lancer depuis la racine du proje
 import os
 os.environ.setdefault("LLM_API_KEY", "cle-de-test")    # rag.llm exige une clé à l'import (jamais utilisée ici)
 
+from types import SimpleNamespace
 import pytest
+import rag.llm as llm
 import rag.plan as plan
 
 
@@ -104,14 +106,17 @@ def test_unknown_stage_is_refused(fake_rag):
 
 
 def test_llm_error_is_retried(fake_rag, monkeypatch):
+    """Une coupure passagère ne fait pas échouer le plan : le réessai est fait par ask(), dans rag/llm.py."""
     fake_rag["chunks"] = [chunk("hn_1", "Ability")]
     calls = []
-    def flaky_ask(prompt, temperature=0.0):
+    def flaky_create(**kwargs):
         calls.append(1)
         if len(calls) == 1:
             raise ConnectionError("coupure")
-        return "Plan [hn_1]"
-    monkeypatch.setattr(plan, "ask", flaky_ask)
-    monkeypatch.setattr(plan.time, "sleep", lambda s: None)   # pas d'attente réelle pendant le test
+        message = SimpleNamespace(content="Plan [hn_1]")
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    monkeypatch.setattr(plan, "ask", llm.ask)                 # le vrai ask(), avec un faux client OpenAI
+    monkeypatch.setattr(llm.client.chat.completions, "create", flaky_create)
+    monkeypatch.setattr("time.sleep", lambda s: None)         # pas d'attente réelle pendant le test
     assert plan.make_plan("Ability")["plan"] == "Plan [hn_1]"
     assert len(calls) == 2

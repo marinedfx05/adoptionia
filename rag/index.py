@@ -37,7 +37,7 @@ def index_knowledge(path: str = "knowledge/adkar_guide.md") -> int:
 if __name__ == "__main__":
     try:
         df = pd.read_parquet(f"s3://{os.environ['S3_BUCKET']}/clean/classified.parquet")
-    except Exception:
+    except FileNotFoundError:                            # rien de classé pour l'instant ; toute autre erreur arrête le script
         df = pd.read_parquet(f"s3://{os.environ['S3_BUCKET']}/clean/verbatims.parquet")
     print("Morceaux de verbatims indexés :", index_verbatims(df))
     print("Sections ADKAR indexées :", index_knowledge())

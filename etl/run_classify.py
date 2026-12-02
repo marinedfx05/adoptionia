@@ -15,7 +15,8 @@ if __name__ == "__main__":
     clean = pd.read_parquet(f"s3://{B}/clean/verbatims.parquet")
     try:
         old = pd.read_parquet(f"s3://{B}/clean/classified.parquet")
-    except Exception:                                    # premier lancement : rien de classé
+    except FileNotFoundError:                            # premier lancement : rien de classé
+        # Toute autre erreur (coupure S3, droits) arrête le script : sinon l'historique serait écrasé
         old = pd.DataFrame(columns=["verbatim_id"])
     todo = clean[~clean["verbatim_id"].isin(old["verbatim_id"])].head(LIMIT)
     print(f"{len(old)} déjà classés, {len(todo)} à classer maintenant")
