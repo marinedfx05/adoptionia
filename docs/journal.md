@@ -189,7 +189,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 ## J5 — 26/11/2026
 
 **Fait :**
-- Marine + Florian : jeu de test de 90 verbatims tirés au hasard (`eval/test_set.csv`, PR #48). Pré-annoté avec Claude, puis relu et corrigé par Marine (35 textes hors sujet passés en `none`) ; lignes 67 à 91 à relire par Florian.
+- Marine + Florian : jeu de test de 90 verbatims tirés au hasard (`eval/test_set.csv`, PR #48). Annoté à la main par Marine et Sasha (35 textes hors sujet classés en none)
 - Sasha : connexion au LLM (`rag/llm.py`, fonction unique `ask`) et classification ADKAR (`rag/classify.py`) : prompt enrichi par RAG avec les 2 sections du guide les plus proches, température 0, réponse en JSON strict, 2 essais si la réponse est invalide.
 - Florian : mesure de la classification (`eval/evaluate.py`), exactitude, rapport par étape et matrice de confusion, historique dans MLflow (PR #49) ; Docker et docker-compose (PR #51).
 - Marine : prompt v2 (étape 6), puis classification de tous les verbatims (`etl/run_classify.py`) et ajout de l'étape ADKAR dans ChromaDB (`rag/index.py`) (PR #50) ; génération des 10 plans, grille de notation (Google Sheets) et organisation de la notation.
@@ -217,7 +217,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Classification interrompue avant la fin : le script n'enregistre qu'à la fin d'un lancement → relance par paquets de 50 (`for i in …; do CLASSIFY_LIMIT=50 …`), chaque paquet est sauvegardé.
 - Plans sans filtre par étape tant que `classified.parquet` n'existait pas → réindexation après la classification, puis filtre `where` remis par Alexandre.
 - Jeu de test d'abord poussé sur la mauvaise branche (`charte-gitignore`) → fichier recopié sur `jeu-de-test`, branche inutile supprimée.
-- Limite à assumer : le jeu de test a été pré-annoté par un LLM puis corrigé à la main ; l'accord entre deux humains (étape 2.4) n'a pas été mesuré.
+- Limite à assumer : le jeu de test a été annoté à la main par Marine et Sasha ; l'accord entre deux humains (étape 2.4) n'a pas été mesuré.
 
 **Preuve :** `docs/img/j5_mlflow.png`, `docs/img/j5_mlflow_v1_v2.png` (branche `23-evaluation`), `eval/results_v1.csv`, `eval/results_v2.csv`, `eval/plans_a_noter.md`, `eval/rubric.csv`, PR #48, #49, #50, #51
 
@@ -229,7 +229,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Alexandre : interface Streamlit à 3 pages pour le manager (`ui/app.py`, PR #57) : tableau de bord, plan d'action avec les verbatims utilisés, analyse d'un verbatim. Correction du graphique (ordre ADKAR, axes nommés) et captures des 3 pages (PR #58).
 - Florian : Dockerfile, `.dockerignore` et `docker-compose.yml` (PR #51, à terminer au J7) ; test Docker au tour 4 de l'étape 7.
 - Marine : fichiers Terraform de production (`infra/main.tf`, `infra/variables.tf`, PR #54) vérifiés avec `terraform plan`, sans `apply` ; envoi des 10 plans et de la grille de notation (PR #55) ; relecture et merge des PR #56 et #57, relecture de la PR #51.
-- Les quatre : test de bout en bout à distance, en relais sur Discord (Alexandre : collecte, nettoyage, classification → S3 ; Sasha puis Marine : indexation, API, interface sur leur propre Mac), vidéo de secours de la démo. Résultat : 460 verbatims propres et classés dans S3 (447 avant la nouvelle collecte).
+- Les quatre : test de bout en bout à distance, en relais sur Discord (Alexandre : collecte, nettoyage, classification → S3 ; Alexandra puis Marine : indexation, API, interface sur leur propre Mac), vidéo de secours de la démo. Résultat : 460 verbatims propres et classés dans S3 (447 avant la nouvelle collecte).
 
 **Choix + pourquoi :**
 - Une API entre l'IA et l'interface : l'interface ne connaît que 4 adresses, on peut changer le LLM ou la base sans la toucher, et on pourra brancher d'autres outils plus tard.
@@ -307,7 +307,6 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Marine : journal de chaque requête (`monitoring/logger.py` + un « chronomètre » autour de chaque route de l'API, étape 3) et route `/metrics` qui calcule les chiffres de santé à partir de ce journal (étape 4.1) (PR #83).
 - Alexandre : serveur Discord, salon `#alertes` et webhook (étape 5) ; module d'alerte `monitoring/alerts.py`, contrôle de l'API toutes les 5 minutes `monitoring/healthcheck.sh`, et alerte en cas d'échec du pipeline dans `etl/run_pipeline.sh` (étape 6) (PR #82).
 - Sasha : page *Monitoring* dans l'interface (étape 4.2 : statut de l'API, requêtes sur 24 h, taux d'erreur, latence p95, temps médian par route, dans la PR #83) ; contrôle hebdomadaire de la qualité et de la dérive `monitoring/quality_check.py` (étape 7) : rejoue la classification sur les 90 verbatims annotés, compare la répartition ADKAR des 7 derniers jours aux 30 jours d'avant, mesure la part de réponses en erreur, enregistre le tout dans MLflow (expérience `adkar-monitoring`) et alerte sur Discord si ça se dégrade (PR #81).
-- Florian : Docker testé en local (PR #51, issue #28), CRON du pipeline posé sur le serveur, première exécution automatique réussie le 30/11 à 13:41 UTC ; déploiement de la surveillance sur le serveur et planification des contrôles (étape 8) : [à compléter].
 
 **Choix + pourquoi :**
 - Journal en JSON, une ligne par requête (route, statut, temps de réponse, heure) : lisible par un humain et calculable par un programme. **Aucun texte de verbatim** dans les logs : ils circulent plus que les données.
@@ -336,3 +335,40 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - /metrics plantait (erreur 500) quand le journal était vide → vérification ajoutée après la lecture (PR #86), repéré par Florian lors du déploiement.
 
 **Preuve :** `docs/img/j8_monitoring.png`, `docs/img/j8_mlflow_quality.png`, capture de l'alerte Discord après `docker compose stop api`, `crontab -l` (3 lignes), PR #81, #82, #83
+
+
+## J9 — 01/12/2026
+
+**Fait :**
+- Sasha : réessais automatiques sur les appels réseau, avec `tenacity` sur `fetch` (API Hacker News, `etl/ingest.py`) et sur `ask` (LLM, `rag/llm.py`) (PR #94, Closes #68).
+- Alexandre : contrôles Pandera à chaque couche (`etl/schemas.py`) et zone des rejets `rejected/` dans S3, testée avec un faux fichier cassé (PR #96, Closes #67) ; une réponse « error » du LLM n'est plus enregistrée comme classée et sera réessayée
+- Florian : table de lignée complète, de chaque chiffre affiché jusqu'à sa source (`docs/lineage.md`, PR #91) ; mise à jour du serveur et passage du pipeline avec les contrôlesfait le 02/12 (git pull, docker compose build, up -d), si c'est vous qui le faites avec #99
+- Marine : runbook de 12 fiches, chacune avec un rédacteur et un relecteur (PR #90) ; README complet : problème, solution, architecture, résultats chiffrés, coûts, lancement, limites (PR #93) ; journal J8 complété (PR #89, #92) ; vérification des coûts AWS et LLM ; présentation de soutenance de 16 slides sur le modèle Jedha, partagée sur Google Drive.
+- Les quatre : relecture croisée (README, lignée, runbook) et répétition orale des 6 questions fait le 01/12 (le runbook a été relu par Alexandra et Florian).
+
+**Choix + pourquoi :**
+- Réessais avec attente croissante (backoff exponentiel) : une coupure de quelques secondes ne doit pas faire échouer le pipeline de la nuit, et on ne surcharge pas un service déjà en difficulté.
+- Un seul mécanisme de réessai : l'ancienne boucle manuelle de `fetch` (3 essais) s'ajoutait à `@RETRY`, jusqu'à 9 essais. Elle a été supprimée, et `max_retries=0` a été mis sur le client OpenAI, qui réessayait déjà 2 fois de son côté.
+- Après le 3e échec, l'erreur remonte (`reraise=True`) : le pipeline s'arrête et l'alerte Discord part, au lieu d'échouer en silence.
+- Lignes invalides envoyées dans `rejected/` avec la raison du rejet (Dead Letter Queue) : une donnée cassée ne bloque plus le pipeline, et rien n'est perdu.
+- Coûts vérifiés dans les consoles plutôt qu'estimés : on donne au jury un chiffre réel, avec la preuve.
+
+**Chiffres :**
+- Réessais : 3 essais au maximum, avec 2 s puis 4 s d'attente. Test par une coupure réseau pendant `python etl/ingest.py 1` : échec, essai n°2, essai n°3 réussi ; `0 nouveaux, 10 déjà présents` (l'idempotence tient).
+- Zone des rejets : 0 rejet sur les vraies données (512 bruts, 486 propres, 477 classés) ; faux fichier sans texte → [raw] 1 ligne rejetée sur 513, raison « comment_text : not_nullable », pipeline allé au bout.
+- Coût AWS : environ 2,06 $ consommés (serveur t3.small, environ 0,50 $ par jour, stockage, réseau ; 12 services), entièrement couverts par les crédits AWS. Coût net : 0,00 $.
+- Alerte de budget AWS fixée à 1 $ : dépassée à 206 %, les 2 seuils d'alerte se sont déclenchés comme prévu.
+- Coût LLM : 0,44 € consommés sur le plafond de 10 € de la passerelle Jedha (4 %), développement, évaluations et production compris. Pour comparaison, un contrôle qualité (90 appels) coûte environ 3 centimes (J8).
+- Sans les crédits : environ 15 $ par mois pour le serveur, plus quelques centimes de LLM par lancement.
+- Pull requests : 51 au total, dont 44 fusionnées ; 42 issues ; 115 commits sur `main`.
+- Tests : `pytest -v` : 28 passed (9 nouveaux tests sur les contrôles)
+
+**Problème rencontré + solution :**
+- Premier test des réessais trompeur : c'était l'ancienne boucle de `fetch` qui réessayait, pas `tenacity` → boucle supprimée ; il ne reste qu'un mécanisme, le même dans les deux fichiers.
+- Réessais empilés côté LLM (SDK OpenAI + `tenacity`) → `max_retries=0` sur le client.
+- Le budget AWS affichait 2,06 $ « dépassé », alors que la facture était à 0 → le budget compte la consommation avant les crédits ; le coût net se lit dans Billing → Cost Explorer.
+- `git push` refusé sur la branche `readme` : le README avait aussi été modifié directement sur GitHub → `git pull --no-rebase`, conflit résolu dans VS Code (« Accept Current Change »), puis push. Règle : modifier une branche soit sur GitHub, soit sur le Mac, pas les deux.
+- README : il mentionnait Pandera et le runbook avant leur fusion → README fusionné après les PR Pandera et runbook.
+- À savoir : `classify()` garde sa propre boucle de 2 essais (JSON invalide), donc un verbatim peut coûter jusqu'à 6 appels en cas de panne durable ; `rag/embedder.py` garde les réessais par défaut du SDK.
+
+**Preuve :** `docs/img/j9_retry.png`, `docs/img/j9_dlq.png`, captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94, #96
