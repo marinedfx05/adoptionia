@@ -38,7 +38,7 @@ Les lire et les trier prend environ une journée, et les actions sont choisies �
 | Durée d'un plan d'action en production (02/12, 6 plans) | moins de 10 s avec `gpt-4.1` (5 plans sur 6 entre 4 et 6 s) ; avant, avec `gpt-4.1-mini`, la latence p95 de l'application était d'environ 15 s |
 | Délai d'alerte quand l'API tombe | 1 min 12 s |
 | Tests automatiques | 33 tests (pytest) |
-| Coût du projet | 0 € payé : ~2 $ AWS couverts par les crédits + 0,44 € de LLM (plafond Jedha : 10 €) |
+| Coût du projet | 0 € payé : ~2 $ AWS couverts par les crédits + 1,23 € de LLM sur la clé de production au 02/12, reclassement avec `gpt-4.1` compris (plafond Jedha : 10 €) |
 
 ## Sécurité et données personnelles
 - Anonymisation dès le nettoyage : pseudos remplacés par une empreinte, e-mails, URLs et mentions masqués, y compris dans les textes saisis sur la page « Analyser un verbatim » ; aucun texte de verbatim dans les logs.

@@ -132,7 +132,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
 **Réparation :**
 - **401** = clé invalide ou révoquée : nouvelle clé, mettez-la dans le `.env` du serveur (`nano .env`, ligne `JEDHA_AI_API_KEY=` ou `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`. Avec la passerelle Jedha, vérifiez aussi `JEDHA_AI_BASE_URL` et le préfixe `openai/` dans `LLM_MODEL`.
-- **429 + insufficient_quota** = le plafond de la passerelle Jedha (10 €) est atteint. Vérifiez la consommation sur la page de la passerelle (0,44 € le 01/12), puis demandez au formateur ou utilisez la clé d'un·e autre membre.
+- **429 + insufficient_quota** = le plafond de la passerelle Jedha (10 €) est atteint. Vérifiez la consommation sur la page de la passerelle (1,23 € le 02/12), puis demandez au formateur ou utilisez la clé d'un·e autre membre.
 - **429 seul** = trop de requêtes : attendez, ou réduisez `CLASSIFY_LIMIT`.
 
 **Vérification :** un plan d'action se génère depuis l'interface.
