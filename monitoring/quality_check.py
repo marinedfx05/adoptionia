@@ -7,7 +7,7 @@ from rag.classify import classify, PROMPT_VERSION
 from monitoring.alerts import alert
 
 load_dotenv()
-BASELINE_ACC = 0.54            # <-- l'accuracy mesurée au J5
+BASELINE_ACC = 0.69            # <-- l'accuracy mesurée le 02/12 avec gpt-4.1 et le prompt v2 (62 sur 90)
 
 # 1. Exactitude sur le jeu annoté
 test = pd.read_csv("eval/test_set.csv").dropna(subset=["adkar_humain"])

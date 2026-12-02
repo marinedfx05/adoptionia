@@ -28,7 +28,7 @@ le RAG oblige le modèle à s'appuyer sur nos données réelles plutôt que d'in
     Mots-clés retenus : 6 expressions personnelles entre guillemets suivies de « AI » : "my job", "my company", "my team", "my employer", "my coworkers", "my manager". Elles ont été choisies parmi 54 mots-clés testés, après la lecture et la notation manuelle de 4 269 commentaires (voir notebooks/explore_hn.ipynb).
     Volume : environ 5 400 commentaires bruts depuis 2023, dont environ 1 700 pertinents, plus environ 25 nouveaux commentaires pertinents par semaine.
     Couverture ADKAR : les 5 étapes sont présentes. Ability (la mise en pratique qui échoue) domine, Knowledge et Reinforcement sont plus rares.
-    Licence et éthique : contenus publics. Les pseudos (author) sont supprimés à la transformation, et la source est citée.
+    Licence et éthique : contenus publics. Les pseudos (author) sont remplacés par une empreinte à la transformation, et la source est citée.
     Limites : public surtout composé de développeurs anglophones de la tech, plutôt critiques envers l'IA. Environ la moitié des commentaires collectés est hors sujet, donc la classification doit d'abord trier la pertinence. Les témoignages utiles sont surtout récents (2025-2026). 
 
 ## Hors périmètre

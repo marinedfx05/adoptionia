@@ -88,7 +88,7 @@ Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
 **Symptôme :** alerte « X % des fichiers bruts rejetés » (seuil : 20 %), ou des rejets `raw` qui augmentent chaque nuit dans `logs/etl.log`.
 
-**Comment ça marche :** un contrôle Pandera (`etl/schemas.py`) vérifie les données à 3 endroits : le brut (`raw`), le propre (`clean`) et la réponse du LLM (`classified`). Une ligne invalide ne fait pas planter le pipeline : elle est mise de côté dans `rejected/` (notre Dead Letter Queue), avec la raison du rejet, et le reste continue. En temps normal : **0 rejet** (512 bruts, 486 propres, 477 classés le 01/12).
+**Comment ça marche :** un contrôle Pandera (`etl/schemas.py`) vérifie les données à 3 endroits : le brut (`raw`), le propre (`clean`) et la réponse du LLM (`classified`). Une ligne invalide ne fait pas planter le pipeline : elle est mise de côté dans `rejected/` (notre Dead Letter Queue), avec la raison du rejet, et le reste continue. En temps normal : **0 rejet** (bucket de développement, le 01/12 : 512 bruts, 486 propres, 477 classés).
 
 **Attention, limite connue :** le pourcentage est calculé sur **tout** l'historique, relu chaque nuit. Si la source change de format, les quelques nouveaux fichiers cassés (10 sur 510 = 2 %) ne déclenchent pas l'alerte tout de suite. Le nombre de rejets dans le journal est donc le premier signe à regarder. Une ligne `raw` invalide est aussi rejetée à nouveau chaque nuit : c'est normal.
 
@@ -141,7 +141,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
 ## 5. Alerte qualité : l'exactitude a baissé, ou dérive des données
 
-**Symptôme :** alerte « Qualité en baisse : accuracy X % (référence 54 %) » ou « Dérive des données : une étape ADKAR a varié de X % ».
+**Symptôme :** alerte « Qualité en baisse : accuracy X % (référence 69 %) » ou « Dérive des données : une étape ADKAR a varié de X % ».
 
 **Diagnostic :**
 
@@ -155,9 +155,9 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 
     docker compose run --rm api python -m monitoring.quality_check 2>&1 | tee -a logs/quality.log
 
-Si vous changez de `PROMPT_VERSION`, relancez d'abord `python -m eval.evaluate` et mettez à jour `BASELINE_ACC` dans `monitoring/quality_check.py`.
+Si vous changez de `PROMPT_VERSION` ou de `LLM_MODEL`, relancez d'abord `python -m eval.evaluate` et mettez à jour `BASELINE_ACC` dans `monitoring/quality_check.py`.
 
-**Vérification :** l'exactitude repasse au-dessus de 44 % (référence 54 % − 10 points).
+**Vérification :** l'exactitude repasse au-dessus de 59 % (référence 69 % − 10 points).
 
 ---
 
@@ -230,7 +230,7 @@ AWS_DEFAULT_REGION=eu-north-1
 S3_BUCKET=adoptionia-prod-md
 LLM_API_KEY=<clé de la passerelle Jedha>
 JEDHA_AI_BASE_URL=<adresse de la passerelle Jedha>
-LLM_MODEL=openai/gpt-4.1-mini
+LLM_MODEL=openai/gpt-4.1
 HASH_SALT=<la même valeur que dans les autres .env de l'équipe>
 DISCORD_WEBHOOK=<URL du webhook>
 ```
