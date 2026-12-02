@@ -8,6 +8,16 @@ import streamlit as st
 API = os.environ.get("API_URL", "http://localhost:8000")   # au J7, Docker changera cette adresse
 STAGES = ["Awareness", "Desire", "Knowledge", "Ability", "Reinforcement"]
 
+# Petite définition de chaque étape, affichée à côté du nom (le nom envoyé à l'API ne change pas)
+DEFINITIONS = {
+    "Awareness": "ne comprend pas pourquoi on adopte l'IA",
+    "Desire": "n'a pas envie d'utiliser l'IA",
+    "Knowledge": "ne sait pas comment utiliser l'IA",
+    "Ability": "n'arrive pas à l'utiliser en pratique",
+    "Reinforcement": "a essayé, puis abandonné",
+    "none": "hors sujet (pas une difficulté d'adoption)",
+}
+
 # Chiffres affichés si l'API ne répond pas (pendant le développement, ou si elle tombe pendant la démo)
 EXEMPLE_STATS = {"total_verbatims": 100, "total_frictions": 60,
                  "par_etape": {"Awareness": 10, "Desire": 12, "Knowledge": 23, "Ability": 10, "Reinforcement": 5},
@@ -47,6 +57,7 @@ if page == "Tableau de bord":
         part = par_etape.max() / par_etape.sum()
         st.metric("Blocage principal", principal, f"{part:.0%} des frictions",
                   delta_color="off", delta_arrow="off")      # une part, pas une hausse : pas de flèche
+        st.caption(f"{principal} : {DEFINITIONS[principal]}")
     else:
         st.info("Aucune friction détectée pour l'instant.")
     c1, c2 = st.columns(2)
@@ -55,13 +66,14 @@ if page == "Tableau de bord":
     st.subheader("Frictions par étape ADKAR")
     st.bar_chart(par_etape.rename("frictions"), sort=False,    # sort=False : ordre ADKAR, pas alphabétique
                  x_label="Étape ADKAR", y_label="Nombre de frictions")
+    st.caption(" · ".join(f"**{e}** : {DEFINITIONS[e]}" for e in STAGES))
     st.subheader("Thèmes les plus fréquents")
     st.table(pd.Series(s["top_themes"], name="nombre", dtype=int))
     st.caption(f"Dernière mise à jour des données : {s['derniere_maj']}")
 
 elif page == "Plan d'action":
     st.title("Générer un plan d'action")
-    stage = st.selectbox("Étape ADKAR à travailler", STAGES)
+    stage = st.selectbox("Étape ADKAR à travailler", STAGES,format_func=lambda e: f"{e} : {DEFINITIONS[e]}")
     question = st.text_input("Votre question (facultatif)", "Comment débloquer l'adoption ?")
     if st.button("Générer le plan"):
         with st.spinner("Analyse des verbatims et rédaction du plan (10 à 30 s)..."):
@@ -107,6 +119,7 @@ else:
                 st.error("Le LLM n'a pas pu classer ce texte. Réessayez.")
             else:
                 st.metric("Étape ADKAR", r["adkar_stage"])
+                st.caption(DEFINITIONS.get(r["adkar_stage"], ""))
                 c1, c2, c3 = st.columns(3)
                 c1.metric("Friction", {True: "oui", False: "non"}.get(r.get("friction"), "?"))
                 c2.metric("Sentiment", r.get("sentiment") or "?")
