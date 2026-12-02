@@ -342,7 +342,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 **Fait :**
 - Sasha : réessais automatiques sur les appels réseau, avec `tenacity` sur `fetch` (API Hacker News, `etl/ingest.py`) et sur `ask` (LLM, `rag/llm.py`) (PR #94, Closes #68).
 - Alexandre : contrôles Pandera à chaque couche (`etl/schemas.py`) et zone des rejets `rejected/` dans S3, testée avec un faux fichier cassé (PR #96, Closes #67) ; une réponse « error » du LLM n'est plus enregistrée comme classée et sera réessayée
-- Florian : table de lignée complète, de chaque chiffre affiché jusqu'à sa source (`docs/lineage.md`, PR #91) ; mise à jour du serveur et passage du pipeline avec les contrôlesfait le 02/12 (git pull, docker compose build, up -d), si c'est vous qui le faites avec #99
+- Florian : table de lignée complète, de chaque chiffre affiché jusqu'à sa source (docs/lineage.md, PR #91) ; mise à jour du serveur le 02/12 (git pull, docker compose build, up -d, pipeline relancé avec les contrôles Pandera, 3 lignes CRON vérifiées) ; rédaction des fiches 7 et 8 du runbook et relecture des fiches 1, 5, 9 et 12.
 - Marine : runbook de 12 fiches, chacune avec un rédacteur et un relecteur (PR #90) ; README complet : problème, solution, architecture, résultats chiffrés, coûts, lancement, limites (PR #93) ; journal J8 complété (PR #89, #92) ; vérification des coûts AWS et LLM ; présentation de soutenance de 16 slides sur le modèle Jedha, partagée sur Google Drive.
 - Les quatre : relecture croisée (README, lignée, runbook) et répétition orale des 6 questions fait le 01/12 (le runbook a été relu par Alexandra et Florian).
 
