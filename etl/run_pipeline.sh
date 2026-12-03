@@ -1,7 +1,7 @@
 #!/bin/bash
 # Enchaîne tout le pipeline : collecte -> nettoyage -> classification -> indexation.
 # Lancer depuis n'importe où : bash etl/run_pipeline.sh
-# Sur le serveur (CRON)      : docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1
+# Sur le serveur (CRON)      : docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1 && docker compose restart api
 # S'arrête à la première erreur (set -e) et l'écrit dans le journal.
 set -e
 cd "$(dirname "$0")/.."                    # se place à la racine du projet
