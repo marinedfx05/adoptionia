@@ -379,9 +379,9 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 **Fait :**
 - Marine : définition courte de chaque étape ADKAR dans l'interface, à la demande de la formatrice (PR #99) ; mise à jour du serveur avec tout `main` (Closes #74) ; dépôt GitHub rendu public après vérification de tout l'historique (aucun secret) ; présentation ramenée à 6 minutes ; passage de la production à `gpt-4.1` et reclassement complet (voir plus bas) ; relecture et fusion des PR #102 et #103, puis déploiement ; slides mises à jour avec les chiffres officiels du 2 décembre.
 - Alexandre : audit complet du projet (J1 à J9) avec mesures sur les 90 textes annotés ; correction de 3 défauts de code (PR #102) : une coupure S3 ne peut plus écraser l'historique, la page « Analyser » masque les e-mails et liens avant l'envoi au LLM, 3 appels au maximum par plan au lieu de 9 ; mise à jour du README, de la lignée, de la charte, des sources et du runbook, et `BASELINE_ACC` passée de 0.54 à 0.69 (PR #103) ; fiche de révision et nouvelles captures.
-- Florian : déploiement de la surveillance confirmé sur le serveur (Closes #73) ; vidéo de production de 2-3 minutes filmée sur son Mac (EC2, S3, Terraform, application, CRON, monitoring et alerte) [à compléter : durée] (Closes #72).
+- Florian : déploiement de la surveillance confirmé sur le serveur (Closes #73) ; vidéo de production de 2-3 minutes filmée sur son Mac (EC2, S3, Terraform, application, CRON, monitoring et alerte) (Closes #72).
 - Alexandra : relecture du runbook (fiches 2, 4, 5, 8, 11, 13).
-- Les quatre : répétition de la présentation, chronométrée [à compléter : durées obtenues] ; questions du jury travaillées.
+- Les quatre : répétition de la présentation, chronométrée 6:04min ; questions du jury travaillées.
 
 **Passage à gpt-4.1 (Marine, sur le serveur) :**
 1. Tests sans rien modifier : `gpt-4.1` répond (test → Desire), guide ADKAR indexé (5 sections), modèle d'origine `gpt-4.1-mini`, 236 textes propres et 236 classés, budget Jedha 0,46 € / 10 €.
