@@ -413,6 +413,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Plusieurs lignes collées d'un coup après `ssh`, ou collées à la suite d'une commande restée sur la ligne → sur le serveur, une commande à la fois, et toujours partir d'une invite vide.
 - Le terminal de VS Code s'est rechargé pendant le travail sur le serveur → reconnexion, et vérification de l'état (`git log`, sauvegarde) avant de continuer.
 - Présentation de 16 slides trop longue pour 6 minutes → fusion des slides Données + ETL et Infrastructure + Monitoring + Robustesse ; le reste en annexe.
+- Le 03/12, `/action-plan` renvoyait une erreur 500 pour Awareness et Ability (`Error finding id`) : l'API gardait en mémoire l'ancienne base ChromaDB, modifiée pendant la nuit par le pipeline → `docker compose restart api` après chaque indexation, ajouté au CRON et au runbook (PR #104).
 
 **Rétrospective du Sprint 3 (J8-J10) :**
 - Ce qui a marché : la surveillance testée en conditions réelles (alerte en 1 min 12 s) ; Pandera et les réessais ajoutés sans rien casser ; un audit complet la veille de la présentation, suivi d'une migration de modèle préparée, sauvegardée et vérifiée étape par étape.
