@@ -372,3 +372,57 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - À savoir : `classify()` garde sa propre boucle de 2 essais (JSON invalide), donc un verbatim peut coûter jusqu'à 6 appels en cas de panne durable ; `rag/embedder.py` garde les réessais par défaut du SDK.
 
 **Preuve :** `docs/img/j9_retry.png`, `docs/img/j9_dlq.png`, captures du budget AWS, de Cost Explorer (coût net 0,00 $) et de la passerelle Jedha (0,44 € / 10 €), `adoptionia_soutenance` sur Google Drive, PR #89, #90, #91, #92, #93, #94, #96
+
+
+## J10 — 02/12/2026
+
+**Fait :**
+- Marine : définition courte de chaque étape ADKAR dans l'interface, à la demande de la formatrice (PR #99) ; mise à jour du serveur avec tout `main` (Closes #74) ; dépôt GitHub rendu public après vérification de tout l'historique (aucun secret) ; présentation ramenée à 6 minutes ; passage de la production à `gpt-4.1` et reclassement complet (voir plus bas) ; relecture et fusion des PR #102 et #103, puis déploiement ; slides mises à jour avec les chiffres officiels du 2 décembre.
+- Alexandre : audit complet du projet (J1 à J9) avec mesures sur les 90 textes annotés ; correction de 3 défauts de code (PR #102) : une coupure S3 ne peut plus écraser l'historique, la page « Analyser » masque les e-mails et liens avant l'envoi au LLM, 3 appels au maximum par plan au lieu de 9 ; mise à jour du README, de la lignée, de la charte, des sources et du runbook, et `BASELINE_ACC` passée de 0.54 à 0.69 (PR #103) ; fiche de révision et nouvelles captures.
+- Florian : déploiement de la surveillance confirmé sur le serveur (Closes #73) ; vidéo de production de 2-3 minutes filmée sur son Mac (EC2, S3, Terraform, application, CRON, monitoring et alerte) (Closes #72).
+- Alexandra : relecture du runbook (fiches 2, 4, 5, 8, 11, 13).
+- Les quatre : répétition de la présentation, chronométrée 6:04min ; questions du jury travaillées.
+
+**Passage à gpt-4.1 (Marine, sur le serveur) :**
+1. Tests sans rien modifier : `gpt-4.1` répond (test → Desire), guide ADKAR indexé (5 sections), modèle d'origine `gpt-4.1-mini`, 236 textes propres et 236 classés, budget Jedha 0,46 € / 10 €.
+2. Sauvegarde de l'ancien classement : `backup/classified_2026-12-02.parquet` (236 lignes, vérifiée).
+3. `LLM_MODEL=openai/gpt-4.1` dans le `.env`, puis `docker compose up -d --force-recreate`.
+4. Ancien classement retiré, puis reclassement complet : 236 lignes, 0 rejetée.
+5. Base vectorielle réindexée : 454 morceaux de verbatims, 5 sections ADKAR.
+6. Contrôle : `/stats` répond, les 5 plans d'action répondent 200 en 4 à 6 s, et l'application fonctionne dans le navigateur.
+
+**Choix + pourquoi :**
+- Passer à `gpt-4.1` : l'audit a montré que notre premier modèle (54 %) faisait moins bien qu'une réponse toujours « hors sujet » (59 %), car 53 des 90 textes annotés sont hors sujet. `gpt-4.1` atteint environ 70 % (63 et 62 sur 90), l'objectif de la charte, sans changer le prompt, avec des plans 2 fois plus rapides, pour environ 0,80 € de plus.
+- Tout reclasser : le premier lot de production avait très probablement été classé avant l'indexation du guide ADKAR, et le nom du modèle n'est pas enregistré à côté du classement.
+- Sauvegarde avant toute suppression, et retour en arrière préparé à chaque étape : une erreur la veille de la présentation aurait été difficile à rattraper.
+- Le prompt n'a pas été changé : deux versions v3 testées par l'audit ne faisaient pas mieux.
+- Présentation en 6 minutes : 9 slides présentées, démo en captures plutôt qu'en direct, slides détaillées gardées en annexe pour les questions.
+- Dépôt public : le jury et la formatrice peuvent ouvrir les liens sans invitation.
+
+**Chiffres officiels au 2 décembre :**
+- Classification : environ 70 % avec `gpt-4.1` (54 % avec `gpt-4.1-mini`) ; repère « toujours hors sujet » : 59 % ; 16 vrais freins sur 37 dans la bonne étape.
+- Production : 236 verbatims, 94 freins (40 %) ; trois blocages presque à égalité : Desire 32 %, Awareness 30 %, Ability 27 % (Reinforcement 7 %, Knowledge 4 %).
+- Plans d'action : moins de 10 s (6 plans mesurés) ; notés 4,3 / 5 (notation faite sur des plans de `gpt-4.1-mini`).
+- Tests : 33 (pytest).
+- Coût total du projet : 0 € payé (environ 2 $ d'AWS couverts par les crédits, 1,23 € de LLM sur le plafond de 10 € de la passerelle Jedha).
+- GitHub : 61 Pull Requests, dont 54 fusionnées ; 39 issues, dont 37 fermées ; 153 commits sur `main`.
+
+**Problème rencontré + solution :**
+- Notre 54 % était présenté comme « 3 fois le hasard », alors qu'une réponse toujours « hors sujet » fait 59 % → audit, comparaison de configurations, passage à `gpt-4.1`, et discours corrigé partout (README, slides, fiche de révision).
+- Les chiffres « 512 bruts, 486 propres, 477 classés » du J9 venaient du bucket de développement ; la production n'avait que 236 textes → corrigé dans le runbook.
+- Plusieurs lignes collées d'un coup après `ssh`, ou collées à la suite d'une commande restée sur la ligne → sur le serveur, une commande à la fois, et toujours partir d'une invite vide.
+- Le terminal de VS Code s'est rechargé pendant le travail sur le serveur → reconnexion, et vérification de l'état (`git log`, sauvegarde) avant de continuer.
+- Présentation de 16 slides trop longue pour 6 minutes → fusion des slides Données + ETL et Infrastructure + Monitoring + Robustesse ; le reste en annexe.
+- Le 03/12, `/action-plan` renvoyait une erreur 500 pour Awareness et Ability (`Error finding id`) : l'API gardait en mémoire l'ancienne base ChromaDB, modifiée pendant la nuit par le pipeline → `docker compose restart api` après chaque indexation, ajouté au CRON et au runbook (PR #104).
+
+**Rétrospective du Sprint 3 (J8-J10) :**
+- Ce qui a marché : la surveillance testée en conditions réelles (alerte en 1 min 12 s) ; Pandera et les réessais ajoutés sans rien casser ; un audit complet la veille de la présentation, suivi d'une migration de modèle préparée, sauvegardée et vérifiée étape par étape.
+- Ce qui a coincé : plusieurs PR ouvertes en même temps sur les mêmes fichiers ont créé des conflits ; un chiffre clé (54 %) n'avait jamais été comparé à une référence simple.
+- À refaire autrement : une seule personne à la fois sur un même fichier de documentation ; comparer chaque score à une référence simple dès qu'on le mesure.
+
+**Rétrospective du projet entier :**
+- Ce qui a marché : un journal de bord tenu chaque jour, source unique du README, de la présentation et des réponses au jury ; des PR relues avant fusion (54 fusionnées) ; une chaîne complète en production dès le J7, améliorée ensuite ; aucun secret publié sur GitHub.
+- Ce qui a coincé : annoter et noter prend plus de temps que prévu ; la recherche en français reste faible (3 / 10) ; une seule personne détient l'état Terraform ; notre jeu de test est petit (90 textes) et a aussi servi à régler le prompt.
+- Ce qu'on referait autrement : construire le jeu de test avant le prompt, avec plus de vrais freins, et le faire annoter par deux personnes ; garder un second jeu jamais utilisé pour régler le prompt ; enregistrer le nom du modèle à côté de chaque classement ; installer Docker plus tôt ; stocker l'état Terraform dans S3 ; choisir dès le départ une source plus proche d'une vraie entreprise.
+
+**Preuve :** vidéo de production (https://drive.google.com/drive/folders/17Z61ui7J4cfk8hn-hvnR46MipZ86BM8B), présentation `adoptionia_soutenance_V2` sur Google Drive, application en ligne http://13.53.235.169:8501, sauvegarde `backup/classified_2026-12-02.parquet` dans S3, captures `docs/img/j10_dashboard.png` et `j10_plan.png`, PR #95, #97, #98, #99, #101, #102, #103 ; issues #70, #73, #74 fermées.
