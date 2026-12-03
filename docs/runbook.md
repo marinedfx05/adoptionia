@@ -72,7 +72,7 @@ Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexa
 
 **Réparation :** corriger la cause, puis relancer à la main :
 
-    docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1
+    docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1 && docker compose restart api
 
 Le pipeline est idempotent : le relancer ne crée aucun doublon.
 
@@ -249,15 +249,17 @@ docker compose run --rm api python -m etl.run_classify
 docker compose run --rm api python -m rag.index          # 2e passage : ajoute l'étape ADKAR de chaque verbatim
 ```
 
-Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `rag.index`.
+Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `rag.index`, puis `docker compose restart api`.
 
 7. **Tâches planifiées :** `chmod +x monitoring/healthcheck.sh`, puis `EDITOR=nano crontab -e` avec :
 
 ```
-0 3 * * * cd /home/ec2-user/adoptionia && docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1
+0 3 * * * cd /home/ec2-user/adoptionia && docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1 && docker compose restart api
 */5 * * * * /home/ec2-user/adoptionia/monitoring/healthcheck.sh >> /home/ec2-user/adoptionia/logs/health.log 2>&1
 0 6 * * 1 cd /home/ec2-user/adoptionia && docker compose run --rm api python -m monitoring.quality_check >> logs/quality.log 2>&1
 ```
+
+Le `restart api` recharge l'index ChromaDB : sans lui, l'API garde l'ancien en mémoire et plante (`Error finding id`) sur les étapes qui ont reçu de nouveaux verbatims.
 
 8. **Accès de l'équipe :** ajouter les clés SSH de chacun (fiche 9).
 
