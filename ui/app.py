@@ -1,5 +1,6 @@
 """Interface manager de l'Assistant ADKAR (Streamlit).
 Lancer depuis la racine du projet, l'API tournant dans un autre terminal : streamlit run ui/app.py"""
+import altair as alt
 import os
 import pandas as pd
 import requests
@@ -64,8 +65,14 @@ if page == "Tableau de bord":
     c1.metric("Verbatims analysés", s["total_verbatims"])
     c2.metric("Frictions détectées", s["total_frictions"])
     st.subheader("Frictions par étape ADKAR")
-    st.bar_chart(par_etape.rename("frictions"), sort=False,    # sort=False : ordre ADKAR, pas alphabétique
-                 x_label="Étape ADKAR", y_label="Nombre de frictions")
+    df_etapes = par_etape.rename("frictions").rename_axis("etape").reset_index()
+    graphique = alt.Chart(df_etapes).mark_bar().encode(
+        x=alt.X("etape:N", sort=STAGES, title=None,               # sort=STAGES : ordre ADKAR
+                axis=alt.Axis(labelAngle=0, labelFontSize=14, labelFontWeight="bold")),
+        y=alt.Y("frictions:Q", title="Nombre de frictions",
+                scale=alt.Scale(nice=5), axis=alt.Axis(tickCount=5)),
+    )
+    st.altair_chart(graphique, width="stretch")
     st.caption(" · ".join(f"**{e}** : {DEFINITIONS[e]}" for e in STAGES))
     st.subheader("Thèmes les plus fréquents")
     st.table(pd.Series(s["top_themes"], name="nombre", dtype=int))
