@@ -6,7 +6,7 @@ et génère des **plans d'action appuyés sur de vrais verbatims**, cités et v�
 **Démo :** http://13.53.235.169:8501
 **Vidéo de production (2-3 min) :** [voir sur Google Drive](https://drive.google.com/drive/folders/17Z61ui7J4cfk8hn-hvnR46MipZ86BM8B)
 **Présentation de soutenance :** [voir sur Google Slides](https://docs.google.com/presentation/d/1BD3DLEojKTxXARBL2m75yhMeHukzhdMQ/edit)
-**Suivi du projet :** [board GitHub](COLLEZ_ICI_LE_LIEN_DU_BOARD)
+**Suivi du projet :** [board GitHub](https://github.com/users/marinedfx05/projects/1)
 **Équipe :** Alexandra, Alexandre, Florian, Marine — Jedha, formation AI Fullstack
 
 
