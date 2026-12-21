@@ -1,4 +1,4 @@
-"""Point d'entrée unique vers le LLM (OpenAI)."""
+"""Point d'entrée unique vers le LLM (Mistral AI, appelé avec le SDK openai : l'API Mistral est compatible OpenAI)."""
 import json, os
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -14,13 +14,13 @@ RETRY = retry(stop=stop_after_attempt(3),                      # 3 essais au max
 
 load_dotenv()
 client = OpenAI(
-    # Accepte les deux noms de clé, comme rag/embedder.py : LLM_API_KEY (clé OpenAI) ou JEDHA_AI_API_KEY
-    api_key=os.environ.get("LLM_API_KEY") or os.environ["JEDHA_AI_API_KEY"],
-    base_url=os.environ.get("JEDHA_AI_BASE_URL"),
+    # Clé Mistral AI (la clé OpenAI de la passerelle Jedha ne fonctionne plus depuis décembre 2026)
+    api_key=os.environ["LLM_API_KEY"],
+    base_url=os.environ.get("LLM_BASE_URL", "https://api.mistral.ai/v1"),
     max_retries=0                                               # les réessais sont gérés par @RETRY (tenacity), pas en double
 )
 
-MODEL = os.environ.get("LLM_MODEL", "openai/gpt-4.1-mini")
+MODEL = os.environ.get("LLM_MODEL", "mistral-small-latest")
 
 @RETRY
 def ask(prompt: str, temperature: float = 0.0, as_json: bool = False):

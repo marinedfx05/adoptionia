@@ -9,8 +9,8 @@ def main() -> None:
         if not os.environ.get(variable):
             raise SystemExit(f"{variable} manque dans le .env.")
     # Sans clé API, l'indexation échouerait APRÈS avoir vidé la base : on vérifie avant
-    if not (os.environ.get("LLM_API_KEY") or os.environ.get("JEDHA_AI_API_KEY")):
-        raise SystemExit("Clé API manquante dans le .env (LLM_API_KEY ou JEDHA_AI_API_KEY) : rien n'a été modifié.")
+    if not os.environ.get("LLM_API_KEY"):
+        raise SystemExit("Clé API manquante dans le .env (LLM_API_KEY, clé Mistral AI) : rien n'a été modifié.")
     from etl.run_clean import clean_with_checks
     from etl.load import save_parquet
     from rag.index import index_verbatims, index_knowledge

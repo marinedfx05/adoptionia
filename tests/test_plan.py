@@ -115,7 +115,7 @@ def test_llm_error_is_retried(fake_rag, monkeypatch):
             raise ConnectionError("coupure")
         message = SimpleNamespace(content="Plan [hn_1]")
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-    monkeypatch.setattr(plan, "ask", llm.ask)                 # le vrai ask(), avec un faux client OpenAI
+    monkeypatch.setattr(plan, "ask", llm.ask)                 # le vrai ask(), avec un faux client (SDK openai)
     monkeypatch.setattr(llm.client.chat.completions, "create", flaky_create)
     monkeypatch.setattr("time.sleep", lambda s: None)         # pas d'attente réelle pendant le test
     assert plan.make_plan("Ability")["plan"] == "Plan [hn_1]"

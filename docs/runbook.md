@@ -131,8 +131,8 @@ Les fichiers `raw_…` contiennent les pseudos en clair (rejet avant anonymisati
 Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur dans les logs veut dire que les 3 essais ont échoué.
 
 **Réparation :**
-- **401** = clé invalide ou révoquée : nouvelle clé, mettez-la dans le `.env` du serveur (`nano .env`, ligne `JEDHA_AI_API_KEY=` ou `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`. Avec la passerelle Jedha, vérifiez aussi `JEDHA_AI_BASE_URL` et le préfixe `openai/` dans `LLM_MODEL`.
-- **429 + insufficient_quota** = le plafond de la passerelle Jedha (10 €) est atteint. Vérifiez la consommation sur la page de la passerelle (1,23 € le 02/12), puis demandez au formateur ou utilisez la clé d'un·e autre membre.
+- **401** = clé invalide ou révoquée : créez une nouvelle clé sur la console Mistral AI, mettez-la dans le `.env` du serveur (`nano .env`, ligne `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`. Vérifiez aussi `LLM_BASE_URL` s'il est renseigné (par défaut : `https://api.mistral.ai/v1`).
+- **429 + quota dépassé** = la limite du compte Mistral AI est atteinte. Vérifiez la consommation sur la console Mistral AI, puis attendez la fin de la période ou augmentez la limite.
 - **429 seul** = trop de requêtes : attendez, ou réduisez `CLASSIFY_LIMIT`.
 
 **Vérification :** un plan d'action se génère depuis l'interface.
@@ -228,9 +228,8 @@ mkdir -p data logs
 ```
 AWS_DEFAULT_REGION=eu-north-1
 S3_BUCKET=adoptionia-prod-md
-LLM_API_KEY=<clé de la passerelle Jedha>
-JEDHA_AI_BASE_URL=<adresse de la passerelle Jedha>
-LLM_MODEL=openai/gpt-4.1
+LLM_API_KEY=<clé Mistral AI>
+LLM_MODEL=mistral-small-latest
 HASH_SALT=<la même valeur que dans les autres .env de l'équipe>
 DISCORD_WEBHOOK=<URL du webhook>
 ```

@@ -19,7 +19,7 @@ Les lire et les trier prend environ une journée, et les actions sont choisies �
 ## La solution
 1. **Collecte et nettoyage** : chaque nuit, un ETL récupère des témoignages réels sur l'IA au travail (API Hacker News),
    les nettoie, les valide (Pandera) et les **anonymise** avant tout traitement.
-2. **Classification** : un LLM (OpenAI, via la passerelle Jedha) classe chaque verbatim dans l'étape ADKAR qui bloque
+2. **Classification** : un LLM (Mistral AI ; OpenAI via la passerelle Jedha jusqu'en décembre 2026) classe chaque verbatim dans l'étape ADKAR qui bloque
    (Awareness, Desire, Knowledge, Ability, Reinforcement), en s'appuyant sur notre guide ADKAR (RAG).
 3. **Plans d'action** : un RAG génère un plan de 3 actions qui **cite ses verbatims sources**.
 4. **Production** : API FastAPI + interface Streamlit dans Docker, sur AWS (EC2 + S3) décrit en Terraform,
@@ -30,6 +30,8 @@ Les lire et les trier prend environ une journée, et les actions sont choisies �
 ![Diagramme physique](docs/architecture_physique.png)
 
 ## Résultats
+Les chiffres ci-dessous ont été mesurés en décembre 2026 avec les modèles OpenAI (`gpt-4.1`, `gpt-4.1-mini`) de la passerelle Jedha. Depuis le 21/12/2026, le projet utilise Mistral AI (`mistral-small-latest`, embeddings `mistral-embed`) : ces chiffres seront mesurés à nouveau avec ce modèle.
+
 | Mesure | Valeur |
 | --- | --- |
 | Exactitude de la classification ADKAR (90 verbatims annotés) | environ 70 % avec `gpt-4.1`, le modèle en production (63 et 62 sur 90, deux essais) ; 54 % avec `gpt-4.1-mini`, notre premier modèle |
@@ -56,11 +58,11 @@ Prérequis : Docker Desktop, et un fichier `.env` à la racine contenant les var
     AWS_SECRET_ACCESS_KEY=...
     AWS_DEFAULT_REGION=eu-north-1
     S3_BUCKET=adoptionia-dev-md
-    JEDHA_AI_API_KEY=...
-    JEDHA_AI_BASE_URL=...
-    LLM_MODEL=...
+    LLM_API_KEY=...            # clé Mistral AI
+    LLM_BASE_URL=...           # facultatif (par défaut : https://api.mistral.ai/v1)
+    LLM_MODEL=...              # facultatif (par défaut : mistral-small-latest)
     HASH_SALT=...              # sert à coder les pseudos (anonymisation)
-    EMBEDDING_MODEL=...        # facultatif (par défaut : text-embedding-3-small)
+    EMBEDDING_MODEL=...        # facultatif (par défaut : mistral-embed)
     DISCORD_WEBHOOK=...        # facultatif : alertes
 
 Puis :
