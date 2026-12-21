@@ -80,7 +80,7 @@ Tests : `pytest -v` (tests/test_transform.py, 10 tests) vérifie chaque règle.
 
 | Collection | Contenu | Identifiant | Origine |
 | --- | --- | --- | --- |
-| verbatims | morceaux de `text` (texte entier si ≤ 800 caractères, sinon morceaux de 500 avec 50 de chevauchement) + embedding text-embedding-3-small (1 536 nombres) | `<verbatim_id>_<n° du morceau>` | clean/classified.parquet |
+| verbatims | morceaux de `text` (texte entier si ≤ 800 caractères, sinon morceaux de 500 avec 50 de chevauchement) + embedding mistral-embed (1 024 nombres) | `<verbatim_id>_<n° du morceau>` | clean/classified.parquet |
 | adkar_knowledge | une section par étape ADKAR (titre `## …`) + embedding | `kb_<n°>` | knowledge/adkar_guide.md (rédigé par l'équipe) |
 
 Métadonnées de chaque morceau de verbatim : verbatim_id, source, lang, adkar_stage, created_on.
