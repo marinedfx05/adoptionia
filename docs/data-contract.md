@@ -14,7 +14,7 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 | Zone | Emplacement S3 | Contenu | Écrit par | Statut |
 |---|---|---|---|---|
 | Bronze | `raw/hn/<objectID>.json` | commentaire brut tel que renvoyé par l'API Hacker News, + `_query`, `_ingested_at`, `batch_id`, `run_id` | Alexandre | existe ; `batch_id` et `run_id` à J02 |
-| Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | à J03 |
+| Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | à J03 (voir plus bas) |
 | Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; nouvelles colonnes à J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
 | Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
@@ -23,6 +23,36 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 | Résultats | PostgreSQL | tables `predictions` et `alerts_log` | Marine | à J06 |
 
 Bronze n'est jamais modifié une fois écrit : toute information sur un commentaire doit y entrer au moment de la collecte.
+
+## Le manifeste du lot
+
+Chaque lancement de `etl/ingest.py` ajoute une entrée dans `raw/batches/<batch_id>.json` (un deuxième lancement le même jour s'ajoute, sans écraser le premier) :
+
+```json
+{"batch_id": "2026-12-22",
+ "runs": [{"run_id": "3f2a9c1e-…", "started_at": 1797908400, "days": 2,
+           "counts": {"received": 26, "already_present": 20, "written": 6, "errors": 0},
+           "per_query": {"\"my job\" AI": 12, "…": 4}, "max_per_query": 12, "api_cap": 1000,
+           "reconciled": true, "written_ids": ["46350001", "…"], "error_ids": []}]}
+```
+
+- Les comptes portent sur les **identifiants uniques** : un même commentaire trouvé par deux mots-clés compte une fois.
+- **Rapprochement :** `received = already_present + written + errors`. Si l'égalité ne tient pas, ou s'il y a des erreurs, le script s'arrête en erreur après avoir écrit le manifeste : `run_pipeline.sh` envoie alors l'alerte Discord.
+
+## Dimensionnement de la collecte
+
+L'API Algolia renvoie au plus 1 000 résultats par requête. Au-delà, des commentaires manquent sans erreur : le script affiche un avertissement et le manifeste garde `max_per_query`.
+
+Mesure du 22/12/2026, pour les 6 mots-clés :
+
+| Fenêtre | Maximum par mot-clé | Total des résultats | Identifiants uniques |
+|---|---|---|---|
+| 2 jours (réglage du cron) | 12 | 29 | 26 |
+| 7 jours | 30 | 84 | 77 |
+| 30 jours | 122 | 292 | 279 |
+
+- **Marge :** la fenêtre de 2 jours utilise environ 1 % du plafond. Même un rattrapage de 30 jours reste à 12 % du plafond.
+- **Fenêtre de perte :** le cron collecte chaque nuit les 2 derniers jours. Une nuit ratée est rattrapée automatiquement par la nuit suivante. À partir de deux nuits ratées, il manque des commentaires, mais rien n'est perdu définitivement : l'API garde l'historique, et un rattrapage manuel (`python etl/ingest.py 30`) les récupère, sans doublon grâce à l'idempotence.
 
 ## Les identifiants
 
