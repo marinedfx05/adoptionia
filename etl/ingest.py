@@ -1,5 +1,6 @@
 """Ingestion : récupère les commentaires Hacker News et les dépose bruts dans S3."""
-import json, os, sys, time
+import json, os, sys, time, uuid
+from datetime import datetime, timezone
 import boto3, requests
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
@@ -45,8 +46,22 @@ def fetch(query: str, since_ts: int) -> list:
         print(f"  ATTENTION : '{query}' a atteint 1000 résultats, certains manquent. Réduire le nombre de jours.")
     return hits
 
+def get_run_id() -> str:
+    """Identifiant de la tentative : fourni par le runner (variable RUN_ID), sinon créé ici (script lancé seul)."""
+    return os.environ.get("RUN_ID") or str(uuid.uuid4())
+
+def stamp(hit: dict, query: str, run_id: str, now: int) -> dict:
+    """Ajoute au commentaire brut ses informations d'origine, avant son dépôt dans Bronze (jamais modifié ensuite)."""
+    hit["_query"] = query                       # quel mot-clé l'a trouvé
+    hit["_ingested_at"] = now                   # quand il a été collecté (timestamp Unix)
+    hit["batch_id"] = datetime.fromtimestamp(now, tz=timezone.utc).strftime("%Y-%m-%d")  # lot = date UTC de la collecte
+    hit["run_id"] = run_id                      # tentative qui l'a écrit (change à chaque lancement)
+    return hit
+
 def ingest(days: int) -> None:
     since_ts = int(time.time()) - days * 24 * 3600   # "maintenant moins N jours", en secondes
+    run_id = get_run_id()
+    print(f"run_id = {run_id}")
     new, skipped = 0, 0
     for q in QUERIES:
         for hit in fetch(q, since_ts):
@@ -54,8 +69,7 @@ def ingest(days: int) -> None:
             if already_in_s3(key):
                 skipped += 1
                 continue
-            hit["_query"] = q                       # on note quel mot-clé l'a trouvé
-            hit["_ingested_at"] = int(time.time())  # et quand (utile pour tracer l'origine)
+            stamp(hit, q, run_id, int(time.time()))
             s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps(hit))
             new += 1
         print(f"  mot-clé '{q}' traité")
