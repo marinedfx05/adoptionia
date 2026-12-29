@@ -8,7 +8,8 @@ Ce fichier répond à la question « d'où vient ce champ, et qu'est-ce qu'on lu
 API Algolia Hacker News
    │  etl/ingest.py  (6 mots-clés du J1, /search_by_date, idempotent)
    ▼
-S3 raw/hn/<objectID>.json      ← copie exacte de la réponse de l'API (+ _query, _ingested_at)
+S3 raw/hn/<objectID>.json      ← copie exacte de la réponse de l'API (+ _query, _ingested_at, batch_id, run_id)
+S3 raw/batches/<batch_id>.json ← manifeste du lot : comptes rapprochés et identifiants écrits (voir data-contract.md)
    │  python -m etl.run_clean  (extract.py → transform.py → load.py)
    ▼
 S3 clean/verbatims.parquet     ← verbatims propres et anonymisés
@@ -30,7 +31,9 @@ Un fichier JSON par commentaire, nommé par son `objectID` : relancer l'ingestio
 | --- | --- | --- |
 | objectID, comment_text, author, created_at, created_at_i, story_title, story_id, parent_id, story_url, updated_at, _tags, _highlightResult | réponse de l'API Algolia HN, sans modification | contient encore le pseudo (`author`) et le HTML : la zone brute n'est jamais exposée |
 | _query | ajouté par etl/ingest.py | le premier mot-clé qui a trouvé le commentaire |
-| _ingested_at | ajouté par etl/ingest.py | horodatage Unix de l'ingestion |
+| _ingested_at | ajouté par etl/ingest.py | horodatage Unix de l'ingestion (le même pour tout un lancement) |
+| batch_id | ajouté par etl/ingest.py | lot : date UTC de `_ingested_at` (AAAA-MM-JJ), clé du manifeste `raw/batches/<batch_id>.json` |
+| run_id | ajouté par etl/ingest.py | tentative qui a écrit le fichier : variable `RUN_ID`, sinon uuid4 |
 
 ## Fichier propre : clean/verbatims.parquet
 
