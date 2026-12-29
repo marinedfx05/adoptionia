@@ -16,3 +16,5 @@ mlflow.db
 *.tfstate.backup
 .DS_Store
 *.tfvars
+# --- Bloc 3 : modèles entraînés (rangés dans S3 à partir du J04) ---
+models/
