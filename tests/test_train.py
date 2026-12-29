@@ -34,3 +34,35 @@ def test_train_et_sauvegarde(tmp_path):
     assert scores["n_test"] > 0 and 0 <= scores["f1_macro"] <= 1
     path = save(model, tmp_path / "models" / "model.joblib")
     assert joblib.load(path).predict(["want excited motivated"])[0] == "Desire"
+
+
+# --- J04 : version, score sur les textes annotés, publication dans S3 ---
+from ml.train import evaluate_annotated, make_model_version, publish
+
+
+def test_model_version_date_et_commit():
+    assert make_model_version("a1b2c3d4e5", ts=1798502400) == "2026-12-29-a1b2c3d"
+
+
+def test_score_sur_textes_annotes():
+    model, _ = train(prepare(fake_data(), annotated_ids=set()))
+    annotated = pd.DataFrame({"text": ["want excited motivated", "kayak weather football"], "adkar_humain": ["Desire", "none"]})
+    a = evaluate_annotated(model, annotated)
+    assert a["annotated_accuracy"] == 1.0 and a["annotated_ref_accuracy"] == 0.5
+
+
+class FakeS3:
+    def __init__(self):
+        self.calls = []
+    def upload_file(self, filename, bucket, key):
+        self.calls.append(("upload", key))
+    def put_object(self, Bucket, Key, Body):
+        self.calls.append(("put", Key, Body))
+
+
+def test_publish_modele_avant_latest(tmp_path):
+    s3 = FakeS3()
+    key = publish(tmp_path / "model.joblib", "bucket", "2026-12-29-a1b2c3d", {"trained_at": "x"}, s3=s3)
+    assert key == "models/2026-12-29-a1b2c3d/model.joblib"
+    assert s3.calls[0] == ("upload", key)                       # le modèle d'abord
+    assert s3.calls[1][1] == "models/latest.json" and '"model_version": "2026-12-29-a1b2c3d"' in s3.calls[1][2]
