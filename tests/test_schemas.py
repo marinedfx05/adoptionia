@@ -23,7 +23,9 @@ def raw_rows(*texts):
 
 def clean_rows(n=3):
     return pd.DataFrame({"verbatim_id": [f"hn_{i}" for i in range(n)], "source": "hn", "text": GOOD_TEXT,
-                         "lang": "en", "created_on": pd.to_datetime(["2026-11-20"] * n, utc=True)})
+                         "lang": "en", "created_on": pd.to_datetime(["2026-11-20"] * n, utc=True),
+                         "batch_id": "2026-11-20", "transform_version": "v1",
+                         "author_id": "0123456789abcdef"})
 
 
 def test_valid_rows_pass_and_nothing_is_rejected(written):
@@ -120,3 +122,24 @@ def test_missing_column_stops_with_clear_message(written):
     with pytest.raises(ValueError, match="structure invalide.*comment_text"):
         validate_or_reject(raw_rows("a").drop(columns="comment_text"), raw_schema, "raw")
     assert written == {}
+
+
+def test_clean_row_without_batch_or_version_is_rejected(written):
+    """J04 : une ligne propre sans lot, ou avec une version mal écrite, part dans rejected/."""
+    df = clean_rows(3)
+    df.loc[0, "batch_id"] = None
+    df.loc[1, "transform_version"] = "version1"
+    out = validate_or_reject(df, clean_schema, "clean")
+    assert out["verbatim_id"].tolist() == ["hn_2"]
+    reasons = " ".join(next(iter(written.values()))["reject_reason"])
+    assert "batch_id" in reasons and "transform_version" in reasons
+
+
+def test_clean_row_with_unhashed_author_is_rejected(written):
+    """J05 : un pseudo en clair ou un ancien code de 8 caractères ne passe pas le contrôle de Silver."""
+    df = clean_rows(3)
+    df.loc[0, "author_id"] = "bob42"
+    df.loc[1, "author_id"] = "a91f3c2e"
+    out = validate_or_reject(df, clean_schema, "clean")
+    assert out["verbatim_id"].tolist() == ["hn_2"]
+    assert "author_id" in next(iter(written.values()))["reject_reason"].iloc[0]
