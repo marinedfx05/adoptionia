@@ -7,7 +7,7 @@ et génère des **plans d'action appuyés sur de vrais verbatims**, cités et v�
 **Vidéo de production (2-3 min) :** [voir sur Google Drive](https://drive.google.com/drive/folders/17Z61ui7J4cfk8hn-hvnR46MipZ86BM8B)
 **Présentation de soutenance :** [voir sur Google Slides](https://docs.google.com/presentation/d/1BD3DLEojKTxXARBL2m75yhMeHukzhdMQ/edit)
 **Suivi du projet :** [board GitHub](https://github.com/users/marinedfx05/projects/1)
-**Équipe :** Alexandra, Alexandre, Florian, Marine — Jedha, formation AI Fullstack
+**Équipe :** Marine et Alexandre — Jedha, formation AI Fullstack (première version, jusqu'en décembre 2026, réalisée avec Alexandra et Florian)
 
 
 ![Tableau de bord](docs/img/j10_dashboard.png)
