@@ -16,6 +16,9 @@ S3 clean/verbatims.parquet     ← verbatims propres et anonymisés
    │  python -m etl.run_classify  (LLM + guide ADKAR, 200 nouveaux verbatims au maximum par lancement)
    ▼
 S3 clean/classified.parquet    ← les mêmes verbatims, avec leur étape ADKAR
+   │  python -m etl.gold  (Silver + adkar_stage, jointure à gauche)
+   ▼
+S3 gold/verbatims_gold.parquet ← 7 colonnes du contrat, lues par le modèle scikit-learn
    │  python -m rag.index
    ▼
 ChromaDB data/chroma           ← collections « verbatims » et « adkar_knowledge »
@@ -43,10 +46,12 @@ Un fichier JSON par commentaire, nommé par son `objectID` : relancer l'ingestio
 | source | texte | ajouté | "hn" (la valeur "survey" est prévue pour l'enquête) |
 | text | texte | comment_text de l'API HN | citations d'autres commentaires (`>`) retirées ; HTML retiré et entités décodées ; e-mails → [EMAIL], URLs → [URL], mentions @ → [USER] |
 | context | texte | story_title de l'API HN | anonymisé comme `text` ; vide si absent |
-| author_id | texte | author de l'API HN | empreinte SHA-256 du pseudo mélangé à un sel secret (HASH_SALT, dans le .env), 8 caractères ; le pseudo n'est jamais conservé |
+| author_id | texte | author de l'API HN | hash à clé HMAC-SHA256 du pseudo, avec la clé secrète HASH_SALT (dans le .env), 16 caractères hexadécimaux (depuis J05, 8 avant) ; le pseudo n'est jamais conservé |
 | created_on | date (UTC) | created_at de l'API HN | converti en date UTC |
 | ingested_on | date (UTC) | _ingested_at, ajouté à l'ingestion | converti en date UTC |
 | lang | texte | calculé | détection automatique (langdetect, résultat stable) ; on garde en et fr |
+| batch_id | texte (AAAA-MM-JJ) | batch_id du fichier brut | repris tel quel ; pour les fichiers collectés avant J02, date UTC de _ingested_at |
+| transform_version | texte (v1, v2…) | constante TRANSFORM_VERSION d'etl/transform.py | version des règles de nettoyage qui ont produit la ligne |
 
 ## Fichier classé : clean/classified.parquet
 
@@ -63,6 +68,15 @@ Toutes les colonnes de `clean/verbatims.parquet`, plus la réponse du LLM (`rag/
 
 Un verbatim déjà classé n'est pas reclassé. Une réponse invalide part dans `rejected/` et le verbatim est réessayé au lancement suivant.
 Limite connue : le nom du modèle n'est pas enregistré. Après un changement de modèle, il faut donc tout reclasser.
+
+## Zone Gold : gold/verbatims_gold.parquet
+
+Produite par `etl/gold.py`, contrôlée par `gold_schema` (strict : aucune colonne en plus).
+
+| Champ | Origine |
+| --- | --- |
+| verbatim_id, batch_id, transform_version, text, lang, created_on | Silver (`clean/verbatims.parquet`), sans modification |
+| adkar_stage | `clean/classified.parquet` ; vide si le texte n'est pas encore classé |
 
 ## Règles de filtrage (dans l'ordre d'etl/transform.py)
 

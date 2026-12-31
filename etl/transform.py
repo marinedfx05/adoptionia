@@ -1,5 +1,5 @@
 """Transform : une fonction par règle de nettoyage."""
-import hashlib, html, os, re
+import hashlib, hmac, html, os, re
 import pandas as pd
 from dotenv import load_dotenv
 from langdetect import detect, DetectorFactory
@@ -10,6 +10,9 @@ WORK_WORDS = ["company", "companies", "team", "manager", "job", "employer", "col
               "boss", "workplace", "coworker", "management", "office", "work"]
 # \b = début de mot : "teams" ou "workplace" comptent, mais plus "network" ni "steam" (revue de Florian, PR #35)
 WORK_PATTERN = re.compile(r"\b(?:" + "|".join(WORK_WORDS) + ")")
+# Version des règles de nettoyage ci-dessous : à changer (v2, v3...) dès qu'une règle change,
+# pour savoir avec quelle version chaque ligne de Silver a été traitée (contrat : transform_version)
+TRANSFORM_VERSION = "v1"
 # Fils d'offres d'emploi : pas des témoignages (décision du J1)
 HIRING_THREADS = r"who is hiring|seeking work|who wants to be hired|freelancer\? seeking"
 
@@ -34,11 +37,12 @@ def anonymize(text: str) -> str:
     return text
 
 def hash_author(name) -> str:
-    """'bob42' devient 'a91f3c2e' : même pseudo = même code.
-    Le "sel" (HASH_SALT, secret dans le .env) empêche de retrouver le pseudo
-    en hachant une liste de pseudos HN publics."""
-    salt = os.environ.get("HASH_SALT", "")
-    return hashlib.sha256((salt + str(name or "")).encode()).hexdigest()[:8]
+    """'bob42' devient un code de 16 caractères hexadécimaux : même pseudo + même clé = même code.
+    Hash à clé standard (HMAC-SHA256) : la clé secrète HASH_SALT (dans le .env) empêche de retrouver le pseudo
+    en hachant une liste de pseudos HN publics. 16 caractères (64 bits) : pas de collision entre deux pseudos
+    en pratique, là où 8 caractères en laissaient une chance réelle."""
+    key = os.environ.get("HASH_SALT", "")          # run_clean refuse de tourner sans clé
+    return hmac.new(key.encode(), str(name or "").encode(), hashlib.sha256).hexdigest()[:16]
 
 def safe_lang(text: str) -> str:
     try:
@@ -48,6 +52,18 @@ def safe_lang(text: str) -> str:
 
 def is_about_work(text: str) -> bool:
     return bool(WORK_PATTERN.search(text.lower()))
+
+def batch_ids(raw: pd.DataFrame) -> pd.Series:
+    """Lot de chaque commentaire : le batch_id écrit à la collecte (depuis J02), sinon la date UTC de _ingested_at.
+    Les fichiers collectés avant J02 reçoivent ainsi un vrai lot, sans jamais réécrire Bronze."""
+    from_ingest = pd.to_datetime(raw["_ingested_at"], unit="s", utc=True).dt.strftime("%Y-%m-%d")
+    if "batch_id" not in raw.columns:
+        return from_ingest
+    return raw["batch_id"].where(raw["batch_id"].notna(), from_ingest)
+
+# Colonnes de Silver, dans l'ordre (docs/data-contract.md)
+CLEAN_COLUMNS = ["verbatim_id", "source", "text", "context", "author_id", "created_on", "ingested_on", "lang",
+                 "batch_id", "transform_version"]
 
 def clean_hn(raw: pd.DataFrame) -> tuple:
     """Applique toutes les règles et compte combien de lignes chaque règle retire."""
@@ -63,6 +79,7 @@ def clean_hn(raw: pd.DataFrame) -> tuple:
         "author_id": raw["author"].map(hash_author),   # le pseudo en clair ne sort jamais d'ici
         "created_on": pd.to_datetime(raw["created_at"], utc=True),
         "ingested_on": pd.to_datetime(raw["_ingested_at"], unit="s", utc=True),
+        "batch_id": batch_ids(raw),                     # calculé ici, aligné ligne à ligne sur raw
     })
     df = df[~df["context"].str.contains(HIRING_THREADS, case=False, regex=True)]
     stats["apres_fils_emploi"] = len(df)
@@ -72,4 +89,5 @@ def clean_hn(raw: pd.DataFrame) -> tuple:
     df = df[df["text"].map(is_about_work)];             stats["apres_filtre_travail"] = len(df)
     df["lang"] = df["text"].map(safe_lang)
     df = df[df["lang"].isin(["en", "fr"])];             stats["apres_langue"] = len(df)
-    return df.reset_index(drop=True), stats
+    df["transform_version"] = TRANSFORM_VERSION
+    return df[CLEAN_COLUMNS].reset_index(drop=True), stats
