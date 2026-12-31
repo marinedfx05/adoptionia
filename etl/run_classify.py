@@ -11,7 +11,8 @@ B = os.environ["S3_BUCKET"]
 LIMIT = int(os.environ.get("CLASSIFY_LIMIT", "200"))     # maximum par lancement
 FIELDS = ["adkar_stage", "friction", "theme", "sentiment", "justification", "prompt_version"]
 
-if __name__ == "__main__":
+def main(ctx: dict | None = None) -> dict:
+    """Étape « classify » du runner. Renvoie le nombre de textes envoyés au LLM et de classements gardés."""
     clean = pd.read_parquet(f"s3://{B}/clean/verbatims.parquet")
     try:
         old = pd.read_parquet(f"s3://{B}/clean/classified.parquet")
@@ -33,3 +34,7 @@ if __name__ == "__main__":
     result["friction"] = result["friction"].astype("boolean")   # vrai/faux/inconnu
     save_parquet(result, "clean/classified.parquet")
     print(result["adkar_stage"].value_counts())
+    return {"rows_in": len(todo), "rows_out": len(new)}
+
+if __name__ == "__main__":
+    main()

@@ -109,17 +109,28 @@ CREATE TABLE alerts_log (
 
 ## Le runner
 
-`pipeline/runner.py` lance les étapes dans cet ordre fixe :
+`pipeline/runner.py` (depuis J07) lance les étapes dans cet ordre fixe, avec `python -m pipeline.runner` :
 
 ```
 ingest → clean → classify → gold → score → load_sql → index
 ```
 
-- Chaque étape est une fonction `main(ctx)`, avec `ctx = {"batch_id": ..., "run_id": ...}`. Elle lève une exception en cas d'échec, ce qui arrête les étapes suivantes.
+- Chaque étape est une fonction `main(ctx)`, avec `ctx = {"batch_id": ..., "run_id": ...}`. Elle lève une exception en cas d'échec : les étapes suivantes sont marquées `SKIPPED`, une alerte part sur Discord et le runner sort avec le code 1.
+- `main(ctx)` renvoie `{"rows_in": ..., "rows_out": ...}` :
+
+| Étape | `rows_in` | `rows_out` |
+|---|---|---|
+| `ingest` | identifiants uniques reçus de l'API | nouveaux commentaires écrits dans Bronze |
+| `clean` | fichiers bruts lus | verbatims propres |
+| `classify` | textes envoyés au LLM | classements valides gardés |
+| `gold` | lignes de Silver | lignes de Gold |
+| `index` | verbatims lus | morceaux indexés dans ChromaDB |
+
 - `classify` et `index` sont optionnelles : sans clé LLM (`LLM_API_KEY`), elles sont marquées `SKIPPED` sans arrêter le reste.
-- `score` (`ml/score.py`) et `load_sql` (`db/load.py`) sont les étapes de Marine. Tant qu'elles n'existent pas, le runner les remplace par des étapes vides.
-- Option `--from <étape>` : rejoue à partir d'une étape.
-- Option `--batch-id <date>` : force le lot à rejouer.
+- `score` (`ml/score.py`) et `load_sql` (`db/load.py`) sont les étapes de Marine. Tant qu'elles n'existent pas, le runner les marque `SKIPPED`. Pour les brancher (J15) : remplacer `None` par `"ml.score"` et `"db.load"` dans la liste `STEPS`.
+- Option `--from <étape>` : rejoue à partir d'une étape, sans recollecter.
+- Option `--batch-id <date>` : force le lot à rejouer (par défaut : la date UTC du jour). Un autre lot que celui du jour est refusé si la collecte est lancée, car un commentaire collecté aujourd'hui appartient au lot d'aujourd'hui. Les étapes recalculent toujours Silver et Gold en entier : l'option indique au titre de quel lot on rejoue, elle ne filtre pas les lignes.
+- `etl/run_pipeline.sh`, appelé par le cron, lance simplement le runner et lui transmet ses options.
 
 ## Le log du pipeline
 
@@ -131,7 +142,7 @@ La dernière ligne d'un lancement a `step = "pipeline"` et `status = "OK"` ou `"
 Exemple :
 
 ```json
-{"ts": "2026-12-18T03:00:12Z", "run_id": "3f2a9c1e-…", "batch_id": "2026-12-18", "step": "ingest", "status": "OK", "duration_s": 41.2, "rows_in": 0, "rows_out": 57}
+{"ts": "2026-12-18T03:00:12Z", "run_id": "3f2a9c1e-…", "batch_id": "2026-12-18", "step": "ingest", "status": "OK", "duration_s": 41.2, "rows_in": 26, "rows_out": 6}
 ```
 
 ## Les alertes
