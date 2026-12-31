@@ -15,7 +15,7 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 |---|---|---|---|---|
 | Bronze | `raw/hn/<objectID>.json` | commentaire brut tel que renvoyé par l'API Hacker News, + `_query`, `_ingested_at`, `batch_id`, `run_id` | Alexandre | existe ; `batch_id` et `run_id` à J02 |
 | Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | à J03 (voir plus bas) |
-| Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; nouvelles colonnes à J04 |
+| Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; `batch_id` et `transform_version` depuis J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
 | Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
 | Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | à J06 |
@@ -62,6 +62,7 @@ Mesure du 22/12/2026, pour les 6 mots-clés :
 | `batch_id` | date UTC de la collecte, au format AAAA-MM-JJ. C'est la date de `_ingested_at` (timestamp Unix) : les fichiers collectés avant J02 en reçoivent un au nettoyage, sans être réécrits | `2026-12-18` |
 | `run_id` | uuid4, un nouveau à chaque tentative, transmis par le runner dans la variable `RUN_ID` (créé par le script s'il est lancé seul) ; jamais dans une clé d'unicité | `3f2a9c1e-…` |
 | `transform_version` | constante `TRANSFORM_VERSION` dans `etl/transform.py`, changée à chaque modification des règles de nettoyage | `v1`, puis `v2` |
+| `author_id` | pseudo Hacker News haché : HMAC-SHA256 avec la clé secrète `HASH_SALT`, 16 premiers caractères hexadécimaux ; la clé doit être identique en local, en dev et en prod, sinon les codes changent | `3f9a0c4e1b7d2a65` |
 | `model_version` | date d'entraînement + 7 premiers caractères du commit | `2026-12-20-a1b2c3d` |
 
 `batch_id` désigne des données : il reste le même quand on rejoue un lot. `run_id` désigne une tentative : il change à chaque lancement.
