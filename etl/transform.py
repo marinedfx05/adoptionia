@@ -10,6 +10,9 @@ WORK_WORDS = ["company", "companies", "team", "manager", "job", "employer", "col
               "boss", "workplace", "coworker", "management", "office", "work"]
 # \b = début de mot : "teams" ou "workplace" comptent, mais plus "network" ni "steam" (revue de Florian, PR #35)
 WORK_PATTERN = re.compile(r"\b(?:" + "|".join(WORK_WORDS) + ")")
+# Version des règles de nettoyage ci-dessous : à changer (v2, v3...) dès qu'une règle change,
+# pour savoir avec quelle version chaque ligne de Silver a été traitée (contrat : transform_version)
+TRANSFORM_VERSION = "v1"
 # Fils d'offres d'emploi : pas des témoignages (décision du J1)
 HIRING_THREADS = r"who is hiring|seeking work|who wants to be hired|freelancer\? seeking"
 
@@ -49,6 +52,14 @@ def safe_lang(text: str) -> str:
 def is_about_work(text: str) -> bool:
     return bool(WORK_PATTERN.search(text.lower()))
 
+def batch_ids(raw: pd.DataFrame) -> pd.Series:
+    """Lot de chaque commentaire : le batch_id écrit à la collecte (depuis J02), sinon la date UTC de _ingested_at.
+    Les fichiers collectés avant J02 reçoivent ainsi un vrai lot, sans jamais réécrire Bronze."""
+    from_ingest = pd.to_datetime(raw["_ingested_at"], unit="s", utc=True).dt.strftime("%Y-%m-%d")
+    if "batch_id" not in raw.columns:
+        return from_ingest
+    return raw["batch_id"].where(raw["batch_id"].notna(), from_ingest)
+
 def clean_hn(raw: pd.DataFrame) -> tuple:
     """Applique toutes les règles et compte combien de lignes chaque règle retire."""
     stats = {"entree": len(raw)}
@@ -72,4 +83,6 @@ def clean_hn(raw: pd.DataFrame) -> tuple:
     df = df[df["text"].map(is_about_work)];             stats["apres_filtre_travail"] = len(df)
     df["lang"] = df["text"].map(safe_lang)
     df = df[df["lang"].isin(["en", "fr"])];             stats["apres_langue"] = len(df)
+    df["batch_id"] = batch_ids(raw).loc[df.index]       # même index que raw : chaque ligne garde son lot
+    df["transform_version"] = TRANSFORM_VERSION
     return df.reset_index(drop=True), stats

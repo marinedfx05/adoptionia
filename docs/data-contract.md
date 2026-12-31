@@ -15,7 +15,7 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 |---|---|---|---|---|
 | Bronze | `raw/hn/<objectID>.json` | commentaire brut tel que renvoyé par l'API Hacker News, + `_query`, `_ingested_at`, `batch_id`, `run_id` | Alexandre | existe ; `batch_id` et `run_id` à J02 |
 | Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | à J03 (voir plus bas) |
-| Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; nouvelles colonnes à J04 |
+| Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; `batch_id` et `transform_version` depuis J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
 | Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
 | Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | à J06 |

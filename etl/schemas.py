@@ -25,6 +25,9 @@ clean_schema = pa.DataFrameSchema({
                    ]),
     "lang":        pa.Column(str, pa.Check.isin(["en", "fr"])),
     "created_on":  pa.Column("datetime64[ns, UTC]", coerce=True),
+    # Lineage (J04) : aucune ligne propre sans lot ni version des règles
+    "batch_id":          pa.Column(str, pa.Check.str_matches(r"^\d{4}-\d{2}-\d{2}$"), nullable=False),
+    "transform_version": pa.Column(str, pa.Check.str_matches(r"^v\d+$"), nullable=False),
 })
 
 # Couche 3 : la réponse du LLM est-elle dans la liste autorisée ? ("error" = le LLM n'a pas répondu)

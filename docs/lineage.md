@@ -47,6 +47,8 @@ Un fichier JSON par commentaire, nommé par son `objectID` : relancer l'ingestio
 | created_on | date (UTC) | created_at de l'API HN | converti en date UTC |
 | ingested_on | date (UTC) | _ingested_at, ajouté à l'ingestion | converti en date UTC |
 | lang | texte | calculé | détection automatique (langdetect, résultat stable) ; on garde en et fr |
+| batch_id | texte (AAAA-MM-JJ) | batch_id du fichier brut | repris tel quel ; pour les fichiers collectés avant J02, date UTC de _ingested_at |
+| transform_version | texte (v1, v2…) | constante TRANSFORM_VERSION d'etl/transform.py | version des règles de nettoyage qui ont produit la ligne |
 
 ## Fichier classé : clean/classified.parquet
 
