@@ -112,3 +112,19 @@ def test_batch_id_when_no_file_has_one():
                         "author": ["bob"], "created_at": ["2026-12-20T10:00:00Z"], "_ingested_at": [1797908400]})
     clean, _ = clean_hn(raw)
     assert clean["batch_id"].tolist() == ["2026-12-22"]
+
+
+def test_batch_id_stays_on_its_row_even_with_odd_row_numbers():
+    """Le lot reste sur la bonne ligne même si les numéros de ligne du brut sont désordonnés."""
+    text = "My manager asked our whole team to adopt an AI assistant for code reviews this year."
+    raw = pd.DataFrame({
+        "objectID":     ["1", "2"],
+        "comment_text": [text, text + " It was a long and painful change for everyone at work."],
+        "story_title":  ["AI at work"] * 2,
+        "author":       ["bob", "ann"],
+        "created_at":   ["2026-12-20T10:00:00Z"] * 2,
+        "_ingested_at": [1797908400, 1797908400],
+        "batch_id":     ["2026-12-22", "2026-12-23"],
+    }, index=[7, 3])
+    clean, _ = clean_hn(raw)
+    assert dict(zip(clean["verbatim_id"], clean["batch_id"])) == {"hn_1": "2026-12-22", "hn_2": "2026-12-23"}

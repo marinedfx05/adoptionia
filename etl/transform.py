@@ -60,6 +60,10 @@ def batch_ids(raw: pd.DataFrame) -> pd.Series:
         return from_ingest
     return raw["batch_id"].where(raw["batch_id"].notna(), from_ingest)
 
+# Colonnes de Silver, dans l'ordre (docs/data-contract.md)
+CLEAN_COLUMNS = ["verbatim_id", "source", "text", "context", "author_id", "created_on", "ingested_on", "lang",
+                 "batch_id", "transform_version"]
+
 def clean_hn(raw: pd.DataFrame) -> tuple:
     """Applique toutes les règles et compte combien de lignes chaque règle retire."""
     stats = {"entree": len(raw)}
@@ -74,6 +78,7 @@ def clean_hn(raw: pd.DataFrame) -> tuple:
         "author_id": raw["author"].map(hash_author),   # le pseudo en clair ne sort jamais d'ici
         "created_on": pd.to_datetime(raw["created_at"], utc=True),
         "ingested_on": pd.to_datetime(raw["_ingested_at"], unit="s", utc=True),
+        "batch_id": batch_ids(raw),                     # calculé ici, aligné ligne à ligne sur raw
     })
     df = df[~df["context"].str.contains(HIRING_THREADS, case=False, regex=True)]
     stats["apres_fils_emploi"] = len(df)
@@ -83,6 +88,5 @@ def clean_hn(raw: pd.DataFrame) -> tuple:
     df = df[df["text"].map(is_about_work)];             stats["apres_filtre_travail"] = len(df)
     df["lang"] = df["text"].map(safe_lang)
     df = df[df["lang"].isin(["en", "fr"])];             stats["apres_langue"] = len(df)
-    df["batch_id"] = batch_ids(raw).loc[df.index]       # même index que raw : chaque ligne garde son lot
     df["transform_version"] = TRANSFORM_VERSION
-    return df.reset_index(drop=True), stats
+    return df[CLEAN_COLUMNS].reset_index(drop=True), stats
