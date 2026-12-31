@@ -75,10 +75,56 @@ def test_clean_hn_full_pipeline():
     })
     clean, stats = clean_hn(raw)
     assert len(clean) == 1                                              # 1 seul survivant
-    assert list(clean.columns) == ["verbatim_id", "source", "text", "context",
-                                   "author_id", "created_on", "ingested_on", "lang"]  # le schéma validé
+    assert list(clean.columns) == ["verbatim_id", "source", "text", "context", "author_id",
+                                   "created_on", "ingested_on", "lang",
+                                   "batch_id", "transform_version"]  # le schéma validé
     row = clean.iloc[0]
     assert row["verbatim_id"] == "hn_1"
     assert "@" not in row["text"] and "<" not in row["text"]           # ni e-mail ni HTML
     assert row["author_id"] != "bob42"                                  # pseudo remplacé
     assert stats["entree"] == 4
+
+
+def test_batch_id_from_bronze_or_from_ingestion_date():
+    """J04 : le batch_id écrit à la collecte est gardé ; un ancien fichier (sans batch_id) reçoit la date UTC
+    de _ingested_at ; chaque ligne porte la version des règles."""
+    from etl.transform import TRANSFORM_VERSION
+    text = "My manager asked our whole team to adopt an AI assistant for code reviews this year."
+    raw = pd.DataFrame({
+        "objectID":     ["1", "2"],
+        "comment_text": [text, text + " It was a long and painful change for everyone at work."],
+        "story_title":  ["AI at work"] * 2,
+        "author":       ["bob", "ann"],
+        "created_at":   ["2026-12-20T10:00:00Z"] * 2,
+        "_ingested_at": [1797908400, 1797897599],      # 22/12 03:00 UTC ; 21/12 23:59:59 UTC
+        "batch_id":     ["2026-12-22", None],          # nouveau fichier (J02) ; ancien fichier
+    })
+    clean, _ = clean_hn(raw)
+    lots = dict(zip(clean["verbatim_id"], clean["batch_id"]))
+    assert lots == {"hn_1": "2026-12-22", "hn_2": "2026-12-21"}
+    assert (clean["transform_version"] == TRANSFORM_VERSION).all()
+
+
+def test_batch_id_when_no_file_has_one():
+    """Avant J02, aucune colonne batch_id dans Bronze : le repli sur _ingested_at s'applique à tout."""
+    text = "My manager asked our whole team to adopt an AI assistant for code reviews this year."
+    raw = pd.DataFrame({"objectID": ["1"], "comment_text": [text], "story_title": ["AI at work"],
+                        "author": ["bob"], "created_at": ["2026-12-20T10:00:00Z"], "_ingested_at": [1797908400]})
+    clean, _ = clean_hn(raw)
+    assert clean["batch_id"].tolist() == ["2026-12-22"]
+
+
+def test_batch_id_stays_on_its_row_even_with_odd_row_numbers():
+    """Le lot reste sur la bonne ligne même si les numéros de ligne du brut sont désordonnés."""
+    text = "My manager asked our whole team to adopt an AI assistant for code reviews this year."
+    raw = pd.DataFrame({
+        "objectID":     ["1", "2"],
+        "comment_text": [text, text + " It was a long and painful change for everyone at work."],
+        "story_title":  ["AI at work"] * 2,
+        "author":       ["bob", "ann"],
+        "created_at":   ["2026-12-20T10:00:00Z"] * 2,
+        "_ingested_at": [1797908400, 1797908400],
+        "batch_id":     ["2026-12-22", "2026-12-23"],
+    }, index=[7, 3])
+    clean, _ = clean_hn(raw)
+    assert dict(zip(clean["verbatim_id"], clean["batch_id"])) == {"hn_1": "2026-12-22", "hn_2": "2026-12-23"}

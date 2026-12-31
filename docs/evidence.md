@@ -14,8 +14,9 @@ Ce fichier relie chaque indicateur du bloc 3 à une preuve vérifiable : le comm
 |---|---|---|---|
 | 7.3 Doc reprenable (J01) | 9f5f010 | lire `docs/data-contract.md` | zones, identifiants, tables SQL, runner, logs et alertes décrits |
 | 1.2, 7.1 `batch_id` et `run_id` en Bronze (J02) | 5e3d6a8 | `pytest tests/test_ingest.py -v` | tests `stamp`, `run_id` et fichier Bronze : OK ; vrai fichier `raw/hn/` à vérifier après la 1re collecte |
-| 1.2, 7.1 Manifeste et rapprochement (J03) | voir PR du J03 | `pytest tests/test_ingest.py -v` | 10 passed ; manifeste `raw/batches/<batch_id>.json` à vérifier après la 1re collecte |
-| 1.2 Dimensionnement (J03) | voir PR du J03 | mesure sur l'API, section « Dimensionnement » de `docs/data-contract.md` | 12 résultats au maximum par mot-clé sur 2 jours, plafond 1 000 |
+| 1.2, 7.1 Manifeste et rapprochement (J03) | 7d17185 | `pytest tests/test_ingest.py -v` | 10 passed ; manifeste `raw/batches/<batch_id>.json` à vérifier après la 1re collecte |
+| 1.2 Dimensionnement (J03) | 7d17185 | mesure sur l'API, section « Dimensionnement » de `docs/data-contract.md` | 12 résultats au maximum par mot-clé sur 2 jours, plafond 1 000 |
+| 2.1, 2.3, 7.1 `batch_id` et `transform_version` dans Silver (J04) | a29ef7c | `pytest tests/test_transform.py tests/test_schemas.py -v` | lot gardé ou déduit de `_ingested_at`, version `v1` ; ligne sans lot ni version rejetée |
 
 ## Modèle et exploitation
 
