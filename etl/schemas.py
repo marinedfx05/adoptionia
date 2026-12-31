@@ -23,9 +23,26 @@ clean_schema = pa.DataFrameSchema({
                        pa.Check(lambda s: ~s.str.contains(r"[\w.+-]+@[\w-]+\.\w+"),
                                 error="e-mail non anonymisé"),
                    ]),
+    "author_id":   pa.Column(str, pa.Check.str_matches(r"^[0-9a-f]{16}$"),   # pseudo haché (HMAC, J05)
+                             nullable=False),
     "lang":        pa.Column(str, pa.Check.isin(["en", "fr"])),
     "created_on":  pa.Column("datetime64[ns, UTC]", coerce=True),
+    # Lineage (J04) : aucune ligne propre sans lot ni version des règles
+    "batch_id":          pa.Column(str, pa.Check.str_matches(r"^\d{4}-\d{2}-\d{2}$"), nullable=False),
+    "transform_version": pa.Column(str, pa.Check.str_matches(r"^v\d+$"), nullable=False),
 })
+
+# Couche Gold (J06) : exactement les colonnes du contrat (strict), prêtes pour le modèle de Marine.
+# adkar_stage peut être vide : texte pas encore classé par le LLM (le modèle peut quand même le noter).
+gold_schema = pa.DataFrameSchema({
+    "verbatim_id":       pa.Column(str, unique=True, nullable=False),
+    "batch_id":          pa.Column(str, pa.Check.str_matches(r"^\d{4}-\d{2}-\d{2}$"), nullable=False),
+    "transform_version": pa.Column(str, pa.Check.str_matches(r"^v\d+$"), nullable=False),
+    "text":              pa.Column(str, pa.Check.str_length(30, 3000), nullable=False),
+    "lang":              pa.Column(str, pa.Check.isin(["en", "fr"])),
+    "created_on":        pa.Column("datetime64[ns, UTC]", coerce=True),
+    "adkar_stage":       pa.Column(str, pa.Check.isin(STAGES), nullable=True),
+}, strict=True)
 
 # Couche 3 : la réponse du LLM est-elle dans la liste autorisée ? ("error" = le LLM n'a pas répondu)
 classified_schema = pa.DataFrameSchema({

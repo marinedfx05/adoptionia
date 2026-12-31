@@ -34,7 +34,7 @@ class VerbatimIn(BaseModel):
 
 class PlanIn(BaseModel):
     stage: str
-    question: str = "Comment débloquer l'adoption ?"
+    question: str = Field("Comment débloquer l'adoption ?", max_length=500)   # interface publique : on borne le coût
 
 def load_classified() -> pd.DataFrame:
     return pd.read_parquet(f"s3://{os.environ['S3_BUCKET']}/clean/classified.parquet")
@@ -73,7 +73,7 @@ def action_plan(p: PlanIn):
     """Génère un plan d'action (RAG) pour une étape ADKAR."""
     if p.stage not in STAGES:
         raise HTTPException(status_code=400, detail=f"stage doit être parmi {STAGES}")
-    return make_plan(p.stage, p.question)
+    return make_plan(p.stage, anonymize(p.question))  # comme /analyze : rien d'identifiant n'est envoyé au LLM
 
 
 @app.get("/metrics")

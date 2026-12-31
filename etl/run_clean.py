@@ -31,7 +31,8 @@ def clean_with_checks():
     return clean, stats
 
 
-def main() -> None:
+def main(ctx: dict | None = None) -> dict:
+    """Étape « clean » du runner : recalcule Silver en entier depuis Bronze. Renvoie les comptes."""
     # On vérifie le .env AVANT d'importer extract/load, qui se connectent à S3 dès leur import
     load_dotenv()
     for variable in ("S3_BUCKET", "HASH_SALT"):
@@ -44,6 +45,7 @@ def main() -> None:
     print("\nLignes restantes après chaque étape :")
     for etape, n in stats.items():
         print(f"  {etape:25s} {n}")
+    return {"rows_in": stats["bruts_lus"], "rows_out": len(clean)}
 
 if __name__ == "__main__":
     main()

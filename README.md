@@ -7,7 +7,7 @@ et génère des **plans d'action appuyés sur de vrais verbatims**, cités et v�
 **Vidéo de production (2-3 min) :** [voir sur Google Drive](https://drive.google.com/drive/folders/17Z61ui7J4cfk8hn-hvnR46MipZ86BM8B)
 **Présentation de soutenance :** [voir sur Google Slides](https://docs.google.com/presentation/d/1BD3DLEojKTxXARBL2m75yhMeHukzhdMQ/edit)
 **Suivi du projet :** [board GitHub](https://github.com/users/marinedfx05/projects/1)
-**Équipe :** Alexandra, Alexandre, Florian, Marine — Jedha, formation AI Fullstack
+**Équipe :** Marine et Alexandre — Jedha, formation AI Fullstack (première version, jusqu'en décembre 2026, réalisée avec Alexandra et Florian)
 
 
 ![Tableau de bord](docs/img/j10_dashboard.png)
@@ -74,7 +74,7 @@ Puis :
     docker compose run --rm api bash etl/run_pipeline.sh
     # ouvrir http://localhost:8501
 
-Tests : `pytest -v`
+Tests : `pytest -v` (lancés aussi par GitHub Actions à chaque Pull Request)
 
 ## Mise en production
 Infrastructure : `infra/` (Terraform). Installation du serveur, CRON et dépannage : voir le [runbook](docs/runbook.md).
@@ -83,6 +83,7 @@ Infrastructure : `infra/` (Terraform). Installation du serveur, CRON et dépanna
 | Dossier | Contenu |
 | --- | --- |
 | etl/ | collecte, nettoyage, anonymisation, contrôles Pandera, pipeline |
+| pipeline/ | runner : enchaîne les étapes, s'arrête sur erreur, reprend à une étape (`python -m pipeline.runner --from gold`) |
 | rag/ | embeddings, ChromaDB, classification, plans d'action |
 | api/ | API FastAPI (analyse, statistiques, plans, métriques) |
 | ui/ | interface Streamlit |

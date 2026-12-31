@@ -1,7 +1,7 @@
 """Classification d'un verbatim selon ADKAR, avec repères issus du guide (RAG)."""
 from rag.embedder import embed
 from rag.store import get_collection
-from rag.llm import ask
+from rag.llm import ask, MODEL
 
 PROMPT_VERSION = "v2"
 STAGES = ["Awareness", "Desire", "Knowledge", "Ability", "Reinforcement", "none"]
@@ -37,8 +37,9 @@ def classify(text: str) -> dict:
             out = ask(prompt, temperature=0, as_json=True)
             if out.get("adkar_stage") in STAGES:
                 out["prompt_version"] = PROMPT_VERSION
+                out["llm_model"] = MODEL                  # quel LLM a répondu : indispensable si on en change
                 return out
         except Exception as e:
             print("Réponse invalide, nouvel essai :", e)
     return {"adkar_stage": "error", "friction": None, "theme": None,
-            "sentiment": None, "justification": None, "prompt_version": PROMPT_VERSION}
+            "sentiment": None, "justification": None, "prompt_version": PROMPT_VERSION, "llm_model": MODEL}
