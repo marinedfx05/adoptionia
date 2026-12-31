@@ -23,6 +23,8 @@ clean_schema = pa.DataFrameSchema({
                        pa.Check(lambda s: ~s.str.contains(r"[\w.+-]+@[\w-]+\.\w+"),
                                 error="e-mail non anonymisé"),
                    ]),
+    "author_id":   pa.Column(str, pa.Check.str_matches(r"^[0-9a-f]{16}$"),   # pseudo haché (HMAC, J05)
+                             nullable=False),
     "lang":        pa.Column(str, pa.Check.isin(["en", "fr"])),
     "created_on":  pa.Column("datetime64[ns, UTC]", coerce=True),
     # Lineage (J04) : aucune ligne propre sans lot ni version des règles

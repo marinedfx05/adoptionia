@@ -62,6 +62,7 @@ Mesure du 22/12/2026, pour les 6 mots-clés :
 | `batch_id` | date UTC de la collecte, au format AAAA-MM-JJ. C'est la date de `_ingested_at` (timestamp Unix) : les fichiers collectés avant J02 en reçoivent un au nettoyage, sans être réécrits | `2026-12-18` |
 | `run_id` | uuid4, un nouveau à chaque tentative, transmis par le runner dans la variable `RUN_ID` (créé par le script s'il est lancé seul) ; jamais dans une clé d'unicité | `3f2a9c1e-…` |
 | `transform_version` | constante `TRANSFORM_VERSION` dans `etl/transform.py`, changée à chaque modification des règles de nettoyage | `v1`, puis `v2` |
+| `author_id` | pseudo Hacker News haché : HMAC-SHA256 avec la clé secrète `HASH_SALT`, 16 premiers caractères hexadécimaux ; la clé doit être identique en local, en dev et en prod, sinon les codes changent | `3f9a0c4e1b7d2a65` |
 | `model_version` | date d'entraînement + 7 premiers caractères du commit | `2026-12-20-a1b2c3d` |
 
 `batch_id` désigne des données : il reste le même quand on rejoue un lot. `run_id` désigne une tentative : il change à chaque lancement.

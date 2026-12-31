@@ -1,5 +1,5 @@
 """Transform : une fonction par règle de nettoyage."""
-import hashlib, html, os, re
+import hashlib, hmac, html, os, re
 import pandas as pd
 from dotenv import load_dotenv
 from langdetect import detect, DetectorFactory
@@ -37,11 +37,12 @@ def anonymize(text: str) -> str:
     return text
 
 def hash_author(name) -> str:
-    """'bob42' devient 'a91f3c2e' : même pseudo = même code.
-    Le "sel" (HASH_SALT, secret dans le .env) empêche de retrouver le pseudo
-    en hachant une liste de pseudos HN publics."""
-    salt = os.environ.get("HASH_SALT", "")
-    return hashlib.sha256((salt + str(name or "")).encode()).hexdigest()[:8]
+    """'bob42' devient un code de 16 caractères hexadécimaux : même pseudo + même clé = même code.
+    Hash à clé standard (HMAC-SHA256) : la clé secrète HASH_SALT (dans le .env) empêche de retrouver le pseudo
+    en hachant une liste de pseudos HN publics. 16 caractères (64 bits) : pas de collision entre deux pseudos
+    en pratique, là où 8 caractères en laissaient une chance réelle."""
+    key = os.environ.get("HASH_SALT", "")          # run_clean refuse de tourner sans clé
+    return hmac.new(key.encode(), str(name or "").encode(), hashlib.sha256).hexdigest()[:16]
 
 def safe_lang(text: str) -> str:
     try:

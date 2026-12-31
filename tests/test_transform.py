@@ -30,7 +30,7 @@ def test_remove_quotes():
     assert "My manager" in out
 
 def test_salt_changes_the_hash(monkeypatch):
-    """Avec un sel secret, le code d'un pseudo change : impossible de le retrouver sans le sel."""
+    """Avec une autre clé secrète, le code d'un pseudo change : impossible de le retrouver sans la clé."""
     monkeypatch.setenv("HASH_SALT", "sel_A")
     code_a = hash_author("bob42")
     monkeypatch.setenv("HASH_SALT", "sel_B")
@@ -128,3 +128,13 @@ def test_batch_id_stays_on_its_row_even_with_odd_row_numbers():
     }, index=[7, 3])
     clean, _ = clean_hn(raw)
     assert dict(zip(clean["verbatim_id"], clean["batch_id"])) == {"hn_1": "2026-12-22", "hn_2": "2026-12-23"}
+
+
+def test_hash_is_a_standard_hmac(monkeypatch):
+    """J05 : le code est un HMAC-SHA256 de la clé HASH_SALT, tronqué à 16 caractères hexadécimaux."""
+    import hashlib, hmac
+    monkeypatch.setenv("HASH_SALT", "cle-de-test")
+    expected = hmac.new(b"cle-de-test", b"bob42", hashlib.sha256).hexdigest()[:16]
+    assert hash_author("bob42") == expected
+    assert len(hash_author("bob42")) == 16
+    assert hash_author("bob42") != hash_author("bob43")   # deux pseudos, deux codes

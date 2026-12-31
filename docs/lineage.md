@@ -43,7 +43,7 @@ Un fichier JSON par commentaire, nommé par son `objectID` : relancer l'ingestio
 | source | texte | ajouté | "hn" (la valeur "survey" est prévue pour l'enquête) |
 | text | texte | comment_text de l'API HN | citations d'autres commentaires (`>`) retirées ; HTML retiré et entités décodées ; e-mails → [EMAIL], URLs → [URL], mentions @ → [USER] |
 | context | texte | story_title de l'API HN | anonymisé comme `text` ; vide si absent |
-| author_id | texte | author de l'API HN | empreinte SHA-256 du pseudo mélangé à un sel secret (HASH_SALT, dans le .env), 8 caractères ; le pseudo n'est jamais conservé |
+| author_id | texte | author de l'API HN | hash à clé HMAC-SHA256 du pseudo, avec la clé secrète HASH_SALT (dans le .env), 16 caractères hexadécimaux (depuis J05, 8 avant) ; le pseudo n'est jamais conservé |
 | created_on | date (UTC) | created_at de l'API HN | converti en date UTC |
 | ingested_on | date (UTC) | _ingested_at, ajouté à l'ingestion | converti en date UTC |
 | lang | texte | calculé | détection automatique (langdetect, résultat stable) ; on garde en et fr |

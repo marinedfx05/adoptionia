@@ -24,7 +24,8 @@ def raw_rows(*texts):
 def clean_rows(n=3):
     return pd.DataFrame({"verbatim_id": [f"hn_{i}" for i in range(n)], "source": "hn", "text": GOOD_TEXT,
                          "lang": "en", "created_on": pd.to_datetime(["2026-11-20"] * n, utc=True),
-                         "batch_id": "2026-11-20", "transform_version": "v1"})
+                         "batch_id": "2026-11-20", "transform_version": "v1",
+                         "author_id": "0123456789abcdef"})
 
 
 def test_valid_rows_pass_and_nothing_is_rejected(written):
@@ -132,3 +133,13 @@ def test_clean_row_without_batch_or_version_is_rejected(written):
     assert out["verbatim_id"].tolist() == ["hn_2"]
     reasons = " ".join(next(iter(written.values()))["reject_reason"])
     assert "batch_id" in reasons and "transform_version" in reasons
+
+
+def test_clean_row_with_unhashed_author_is_rejected(written):
+    """J05 : un pseudo en clair ou un ancien code de 8 caractères ne passe pas le contrôle de Silver."""
+    df = clean_rows(3)
+    df.loc[0, "author_id"] = "bob42"
+    df.loc[1, "author_id"] = "a91f3c2e"
+    out = validate_or_reject(df, clean_schema, "clean")
+    assert out["verbatim_id"].tolist() == ["hn_2"]
+    assert "author_id" in next(iter(written.values()))["reject_reason"].iloc[0]
