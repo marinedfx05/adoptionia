@@ -94,3 +94,22 @@ def test_guide_is_indexed_before_the_first_classification(night, sections, expec
     night.guide_sections, night.answers = sections, [GOOD, GOOD, GOOD]
     rc.main()
     assert night.guide_indexed == expected
+
+
+# --- Traçabilité : quel LLM a produit chaque classement ---
+
+def test_each_new_classification_keeps_the_llm_name(night):
+    night.answers = [{**GOOD, "llm_model": "mistral-small-latest"}] * 3
+    rc.main()
+    df = night.saved["clean/classified.parquet"].set_index("verbatim_id")
+    assert df.loc["hn_1", "llm_model"] == "mistral-small-latest"
+    assert pd.isna(df.loc["hn_0", "llm_model"])              # classé avant cette colonne : inconnu, jamais inventé
+
+
+@pytest.mark.parametrize("stage", ["Desire", "hors liste"])
+def test_classify_says_which_llm_answered(monkeypatch, stage):
+    import rag.classify
+    monkeypatch.setattr(rag.classify, "adkar_context", lambda text: "guide")
+    monkeypatch.setattr(rag.classify, "ask", lambda *a, **k: {"adkar_stage": stage, "llm_model": "inventé par le LLM"})
+    monkeypatch.setattr(rag.classify, "MODEL", "modele-de-test", raising=False)
+    assert rag.classify.classify("texte")["llm_model"] == "modele-de-test"

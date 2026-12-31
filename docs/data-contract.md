@@ -17,7 +17,7 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 | Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | depuis J03 (voir plus bas) |
 | Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; `batch_id` et `transform_version` depuis J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
-| Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
+| Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` ; `prompt_version` et `llm_model` disent quel prompt et quel LLM ont répondu | Alexandre | existe ; `llm_model` ajouté après J08 |
 | Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | depuis J06 (`etl/gold.py`) |
 | Modèle | `models/<model_version>/model.joblib` + `models/latest.json` | modèle scikit-learn ; `latest.json` indique la version à utiliser | Marine | depuis J04 (`ml/train.py`) |
 | Résultats | PostgreSQL | tables `predictions` et `alerts_log` | Marine | à J06 |

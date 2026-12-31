@@ -67,9 +67,11 @@ Toutes les colonnes de `clean/verbatims.parquet`, plus la réponse du LLM (`rag/
 | sentiment | texte | negatif, neutre ou positif |
 | justification | texte | une phrase qui explique le choix |
 | prompt_version | texte | version du prompt utilisée (ex. v2) |
+| llm_model | texte | modèle demandé au moment du classement (variable LLM_MODEL, ex. mistral-small-latest) ; vide pour les lignes classées avant l'ajout de cette colonne |
 
 Un verbatim déjà classé n'est pas reclassé. Une réponse invalide part dans `rejected/` et le verbatim est réessayé au lancement suivant.
-Limite connue : le nom du modèle n'est pas enregistré. Après un changement de modèle, il faut donc tout reclasser.
+Après un changement de modèle, `llm_model` montre quelles lignes viennent de l'ancien : elles ne sont pas reclassées automatiquement.
+Limite connue : un nom comme `mistral-small-latest` désigne la dernière version du fournisseur, qui peut changer sans que le nom change.
 
 ## Zone Gold : gold/verbatims_gold.parquet
 

@@ -11,7 +11,7 @@ from etl.schemas import classified_schema, validate_or_reject
 load_dotenv()
 B = os.environ["S3_BUCKET"]
 LIMIT = int(os.environ.get("CLASSIFY_LIMIT", "200"))     # maximum par lancement
-FIELDS = ["adkar_stage", "friction", "theme", "sentiment", "justification", "prompt_version"]
+FIELDS = ["adkar_stage", "friction", "theme", "sentiment", "justification", "prompt_version", "llm_model"]
 
 def as_bool(value):
     """friction : le LLM écrit parfois "true" au lieu de true. Toute autre valeur devient « inconnu » (None)."""

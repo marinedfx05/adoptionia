@@ -74,7 +74,7 @@ Puis :
     docker compose run --rm api bash etl/run_pipeline.sh
     # ouvrir http://localhost:8501
 
-Tests : `pytest -v`
+Tests : `pytest -v` (lancés aussi par GitHub Actions à chaque Pull Request)
 
 ## Mise en production
 Infrastructure : `infra/` (Terraform). Installation du serveur, CRON et dépannage : voir le [runbook](docs/runbook.md).

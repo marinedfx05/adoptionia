@@ -87,7 +87,7 @@ La configuration à reprendre dans l'ETL (`MOTS_CLES`, `ENDPOINT`, `FILTRES`) se
 **Fait :**
 - Marine : création du bucket S3 `adoptionia-dev-md` et partage des accès aux trois autres (utilisateur IAM `adoptionia-dev`, jamais de clés root).
 - Alexandre : script `etl/ingest.py` qui récupère les commentaires Hacker News via l'API Algolia (30 derniers jours) et les dépose dans `raw/hn/` ; explication du principe aux trois autres avant de coder.
-- Florian : [ingestion de la source enquête / ou : source enquête non retenue] ; premier conteneur Docker (« Bonjour depuis Docker »).
+- Florian : script d'ingestion de la source enquête (PR #36, fermée sans fusion : cette source n'est pas intégrée au pipeline, voir `docs/sources_donnees.md`) ; premier conteneur Docker (« Bonjour depuis Docker »).
 - Marine : guide ADKAR (5 étapes, branche `8-guide-adkar`).
 - Alexandra : relecture de la Pull Request du guide ADKAR.
 **Choix + pourquoi :**
@@ -110,7 +110,7 @@ Preuve en image : docs/img/j2_idempotence.png (PR #34).
 - `.env` encore réglé sur `eu-west-3` (Paris), d'où des erreurs d'accès au bucket → remplacé par `AWS_REGION=eu-north-1` et l'équipe prévenue.
 - `git checkout` refusé à cause de modifications locales du notebook → `git restore` sur le notebook, puis commit du reste.
 - Fichiers « disparus » (journal, charte, guide) : ils étaient sur d'autres branches → retrouvés avec `git log --all -- <fichier>` et `git branch -a --contains <commit>`.
-**Preuve :** capture console S3 (`raw/hn/`), capture du 2e lancement, PR #[..] (ingestion, Closes #6), PR #[..] (Florian, Closes #7), PR #[..] (guide ADKAR), PR #[..] (journal J2).
+**Preuve :** capture console S3 (`raw/hn/`), capture du 2e lancement, PR #34 (ingestion, Closes #6), PR #36 (Florian, issue #7, fermée sans fusion), PR #18 (guide ADKAR), PR #17 (journal J2).
 
 
 
@@ -119,7 +119,7 @@ Preuve en image : docs/img/j2_idempotence.png (PR #34).
 **Fait :**
 - Alexandra : atelier « bases de pandas » (20 min, chacun·e dans son notebook) puis validation du schéma cible ; renommage des colonnes `author_id`, `created_on`, `ingested_on` pour un schéma plus lisible.
 - Alexandre : ETL en 4 fichiers (`extract.py`, `transform.py`, `load.py`, `run_clean.py`), lancé → `clean/verbatims.parquet` sur S3 ; notebook `check_clean.ipynb` pour relire le résultat.
-- Florian : tests `pytest` écrits le matin sans attendre l'ETL (`[N] passed`) ; il a mené la vérification de la qualité à l'œil.
+- Florian : tests `pytest` écrits le matin sans attendre l'ETL (version non enregistrée dans Git ; les tests du nettoyage du dépôt sont ceux de la PR #40 : 10 passed, relancés le 31/12/2026) ; il a mené la vérification de la qualité à l'œil.
 - Marine : premier essai de Terraform (`init`, `plan`, `apply`, `destroy` sur un bucket de test) ; guide ADKAR enrichi avec 25 verbatims réels (5 par étape) tirés de `clean/verbatims.parquet`.
 
 **Choix + pourquoi :**
@@ -155,7 +155,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 **Fait :**
 - Les quatre : essai des embeddings dans un notebook (similarité « formation » EN/FR vs « pizza »).
 - Sasha : fichiers outils `rag/embedder.py` (embeddings OpenAI `text-embedding-3-small`, 1 536 nombres par texte, envoi par paquets de 100) et `rag/store.py` (ChromaDB dans `data/chroma`, collections `verbatims` et `adkar_knowledge`).
-- Alexandre : découpage des textes (`rag/chunking.py`) [à confirmer], remplissage de ChromaDB avec Sasha (`rag/index.py`) [à confirmer], `etl/rebuild.py` [à confirmer], dictionnaire de données `docs/lineage.md` [à confirmer] ; corrections du nettoyage après la revue de Florian (PR #35) ; tests et notebook de contrôle qualité (PR #40).
+- Alexandre : découpage des textes (`rag/chunking.py`), remplissage de ChromaDB avec Sasha (`rag/index.py`) et `etl/rebuild.py` (PR #43), dictionnaire de données `docs/lineage.md` (PR #42) ; corrections du nettoyage après la revue de Florian (PR #35) ; tests et notebook de contrôle qualité (PR #40).
 - Florian : revue de la PR #35 (filtre « travail » trop large) ; test de la recherche par le sens sur 3 questions.
 - Marine : relecture du guide ADKAR (enrichi au J3 avec 25 verbatims réels) ; relecture des PR #35 et #36 ; création des issues du Sprint 2.
 
@@ -208,7 +208,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - Prompt v2 : ajout de deux consignes (« réponds none si le texte ne décrit pas une difficulté concrète d'adoption dans une équipe : publicité, opinion générale, marché de l'emploi, témoignage positif » et « en cas de doute, choisis none »).
 - Exactitude v2 : **54 % (49/90)**, +5 points. Le LLM répond désormais `none` sur 36 des 53 textes hors sujet. Confusions restantes : `none` → Ability (8) et Awareness (5), Desire dispersé (Awareness 3, Reinforcement 3).
 - Objectif de la charte (70 %) non atteint : à retravailler au Sprint 3 (exemples dans le prompt, définitions plus nettes entre Desire et Reinforcement).
-- Verbatims classés : 447/447 avec le prompt v2. Répartition : [none …, Ability …, Desire …, Awareness …, Reinforcement …, Knowledge …].
+- Verbatims classés : 447/447 avec le prompt v2. Répartition des frictions par étape : voir les chiffres du J6.
 - Base ChromaDB : [~860] morceaux de verbatims avec leur étape ADKAR, 5 sections du guide.
 
 **Problème rencontré + solution :**
@@ -255,7 +255,7 @@ Signaux ADKAR repérés par mots-clés : 163 verbatims candidats (Awareness 65, 
 - PR #53 en double : son contenu était déjà sur `main` via la PR #50 (fichiers identiques) → fermée sans merge.
 - L'interface ne pouvait pas démarrer tant que `ui/app.py` n'était pas sur `main` → merge de la PR #57 avant le test de bout en bout.
 - Graphique du tableau de bord dans l'ordre alphabétique → remis dans l'ordre ADKAR (PR #58).
-- `data/` n'était plus ignoré par git depuis la PR #46 (seul `data/raw/` l'était) : la base ChromaDB locale risquait d'être poussée sur GitHub → `data/` remis dans le `.gitignore` (PR #..).
+- `data/` n'était plus ignoré par git depuis la PR #46 (seul `data/raw/` l'était) : la base ChromaDB locale risquait d'être poussée sur GitHub → `data/` remis dans le `.gitignore` (PR #59).
 
 **Preuve :** `docs/img/j6_api_docs.png`, `docs/img/j6_stats_before.png`, `docs/img/j6_stats_after.png`, `docs/img/j6_terraform_plan.png`, `docs/img/j6_dashboard.png`, `docs/img/j6_plan.png`, `docs/img/j6_analyse.png`, `docs/img/j6_demo.mov` (ou lien Google Drive), PR #51, #54, #55, #56, #57, #58
 
