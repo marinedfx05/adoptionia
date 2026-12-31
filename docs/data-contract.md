@@ -18,7 +18,7 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 | Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; `batch_id` et `transform_version` depuis J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
 | Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
-| Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | à J06 |
+| Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | depuis J06 (`etl/gold.py`) |
 | Modèle | `models/<model_version>/model.joblib` + `models/latest.json` | modèle scikit-learn ; `latest.json` indique la version à utiliser | Marine | à J04 |
 | Résultats | PostgreSQL | tables `predictions` et `alerts_log` | Marine | à J06 |
 
@@ -75,6 +75,8 @@ Mesure du 22/12/2026, pour les 6 mots-clés :
 ## Les colonnes de Gold
 
 Le modèle lit ces colonnes : `verbatim_id`, `batch_id`, `transform_version`, `text`, `lang`, `created_on`, `adkar_stage`.
+
+Gold est produit par `python -m etl.gold` : jointure **à gauche** de Silver et de `adkar_stage` (pris seul dans `clean/classified.parquet`) sur `verbatim_id`. Toutes les lignes de Silver sont gardées ; `adkar_stage` est vide pour un texte que le LLM n'a pas encore classé. Le contrôle `gold_schema` (`etl/schemas.py`) est strict : exactement ces 7 colonnes, sinon rien n'est écrit.
 
 Tant que Gold n'existe pas, le modèle lit `clean/verbatims.parquet` joint à `clean/classified.parquet` sur `verbatim_id`.
 

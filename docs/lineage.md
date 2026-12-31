@@ -16,6 +16,9 @@ S3 clean/verbatims.parquet     ← verbatims propres et anonymisés
    │  python -m etl.run_classify  (LLM + guide ADKAR, 200 nouveaux verbatims au maximum par lancement)
    ▼
 S3 clean/classified.parquet    ← les mêmes verbatims, avec leur étape ADKAR
+   │  python -m etl.gold  (Silver + adkar_stage, jointure à gauche)
+   ▼
+S3 gold/verbatims_gold.parquet ← 7 colonnes du contrat, lues par le modèle scikit-learn
    │  python -m rag.index
    ▼
 ChromaDB data/chroma           ← collections « verbatims » et « adkar_knowledge »
@@ -65,6 +68,15 @@ Toutes les colonnes de `clean/verbatims.parquet`, plus la réponse du LLM (`rag/
 
 Un verbatim déjà classé n'est pas reclassé. Une réponse invalide part dans `rejected/` et le verbatim est réessayé au lancement suivant.
 Limite connue : le nom du modèle n'est pas enregistré. Après un changement de modèle, il faut donc tout reclasser.
+
+## Zone Gold : gold/verbatims_gold.parquet
+
+Produite par `etl/gold.py`, contrôlée par `gold_schema` (strict : aucune colonne en plus).
+
+| Champ | Origine |
+| --- | --- |
+| verbatim_id, batch_id, transform_version, text, lang, created_on | Silver (`clean/verbatims.parquet`), sans modification |
+| adkar_stage | `clean/classified.parquet` ; vide si le texte n'est pas encore classé |
 
 ## Règles de filtrage (dans l'ordre d'etl/transform.py)
 
