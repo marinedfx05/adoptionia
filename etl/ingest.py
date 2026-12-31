@@ -22,6 +22,8 @@ API = "https://hn.algolia.com/api/v1/search_by_date"
 QUERIES = ['"my job" AI', '"my company" AI', '"my team" AI',
            '"my employer" AI', '"my coworkers" AI', '"my manager" AI']
 
+DAYS = 2                                        # fenêtre de collecte par défaut (réglage du CRON)
+
 def already_in_s3(key: str) -> bool:
     """Vrai si le fichier existe déjà dans S3 (c'est ce qui rend le script idempotent)."""
     try:
@@ -125,13 +127,18 @@ def ingest(days: int) -> dict:
     print(f"Ingestion terminée : {counts['received']} reçus, {counts['already_present']} déjà présents, "
           f"{counts['written']} écrits, {counts['errors']} en erreur -> manifeste {key}")
 
-    # Échec visible : l'exception arrête run_pipeline.sh (set -e), dont le trap envoie l'alerte Discord
+    # Échec visible : l'exception arrête le runner (pipeline/runner.py), qui envoie l'alerte Discord
     if not run["reconciled"]:
         raise RuntimeError(f"Comptes non rapprochés pour le lot {batch_id} : {counts}")
     if error_ids:
         raise RuntimeError(f"{len(error_ids)} commentaires non écrits dans Bronze (lot {batch_id}), voir {key}")
     return run
 
+def main(ctx: dict | None = None) -> dict:
+    """Étape « ingest » du runner. Le run_id arrive par la variable RUN_ID ; le lot est la date UTC de la collecte."""
+    counts = ingest(DAYS)["counts"]
+    return {"rows_in": counts["received"], "rows_out": counts["written"]}
+
 if __name__ == "__main__":
-    days = int(sys.argv[1]) if len(sys.argv) > 1 else 2   # par défaut : 2 derniers jours
+    days = int(sys.argv[1]) if len(sys.argv) > 1 else DAYS
     ingest(days)

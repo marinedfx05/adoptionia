@@ -60,13 +60,14 @@ Si le disque est plein : `docker system prune -f`, puis `docker compose up -d`.
 
 ## 2. Le pipeline ETL a échoué
 
-**Symptôme :** alerte Discord « Pipeline ETL en échec (ligne X) ».
+**Symptôme :** alerte Discord « Pipeline en échec à l'étape X (type d'erreur), lot …, tentative … ».
 
 **Diagnostic :**
 
-    tail -n 50 logs/etl.log     # quelle étape a échoué ? lire la ligne "=== ÉCHEC du pipeline (ligne X)"
+    tail -n 50 logs/etl.log     # quelle étape a échoué ? lire "Bilan des étapes" ; l'erreur complète est juste au-dessus
 
-Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexation.
+Les étapes se suivent dans cet ordre : `ingest` (collecte), `clean` (nettoyage), `classify` (classification), `gold` (zone Gold), `score` et `load_sql` (modèle et SQL, pas encore branchées), `index` (indexation). Statuts : `OK`, `FAILED` (en échec) ou `SKIPPED` (sautée, avec la raison).
+- `classify` et `index` en `SKIPPED` avec « LLM_API_KEY absente » : ce n'est pas un échec et aucune alerte ne part, mais les nouveaux textes ne sont pas classés. Ajoutez la clé dans le `.env` (fiche 4).
 - `Échec (...), nouvel essai n°2...` puis `n°3...` : l'API Hacker News ou le LLM ne répondait pas. Chaque appel est réessayé 3 fois (attente de 2 s, puis 4 s). Si le pipeline a échoué malgré tout, la panne a duré plus longtemps : relancez plus tard.
 - `[raw] structure invalide, rien n'est écrit : ...` : le format des données Hacker News a changé (l'identifiant `objectID` a disparu). Le fichier propre n'a pas été modifié : voir fiche 3.
 
@@ -75,6 +76,10 @@ Les 4 étapes sont : 1/4 collecte, 2/4 nettoyage, 3/4 classification, 4/4 indexa
     docker compose run --rm api bash etl/run_pipeline.sh >> logs/etl.log 2>&1 && docker compose restart api
 
 Le pipeline est idempotent : le relancer ne crée aucun doublon.
+
+Pour reprendre à l'étape en échec sans tout refaire (ici `gold`), avec la date du lot indiquée dans l'alerte :
+
+    docker compose run --rm api python -m pipeline.runner --from gold --batch-id 2026-12-18 >> logs/etl.log 2>&1 && docker compose restart api
 
 **Panne de plus de 2 jours :** le pipeline ne collecte que les 2 derniers jours. Rattrapez d'abord les jours manqués (ici 7 jours), puis relancez le pipeline :
 
@@ -110,10 +115,10 @@ Les fichiers `raw_…` contiennent les pseudos en clair (rejet avant anonymisati
 - **Beaucoup de rejets `raw` :** la source a sûrement changé de format. Adaptez `etl/transform.py` ou `etl/schemas.py` (Pull Request), puis appliquez la fiche 6 et reconstruisez :
 
       docker compose run --rm api python -m etl.rebuild
-      docker compose run --rm api python -m etl.run_classify
-      docker compose run --rm api python -m rag.index
+      docker compose run --rm api python -m pipeline.runner --from classify
+      docker compose restart api
 
-  La reconstruction applique les mêmes contrôles que le pipeline. **Ne sautez pas `rag.index`** : après `etl.rebuild` seul, la base vectorielle ne connaît plus les étapes ADKAR et les plans d'action renvoient une erreur 500.
+  La reconstruction applique les mêmes contrôles que le pipeline. **Ne sautez pas la 2e commande** : après `etl.rebuild` seul, la base vectorielle ne connaît plus les étapes ADKAR et les plans d'action renvoient une erreur 500.
 
 **Vérification :** au pipeline suivant, `logs/etl.log` affiche `[raw] 0 lignes rejetées sur …`, et un plan d'action se génère depuis l'interface.
 
@@ -133,6 +138,7 @@ Chaque appel au LLM est déjà réessayé 3 fois (2 s, puis 4 s) : une erreur da
 **Réparation :**
 - **401** = clé invalide ou révoquée : créez une nouvelle clé sur la console Mistral AI, mettez-la dans le `.env` du serveur (`nano .env`, ligne `LLM_API_KEY=`), puis `docker compose up -d --force-recreate`. Vérifiez aussi `LLM_BASE_URL` s'il est renseigné (par défaut : `https://api.mistral.ai/v1`).
 - **429 + quota dépassé** = la limite du compte Mistral AI est atteinte. Vérifiez la consommation sur la console Mistral AI, puis attendez la fin de la période ou augmentez la limite.
+- **Alerte « Pipeline en échec à l'étape classify » :** les classements obtenus avant la panne sont gardés. Une fois la cause corrigée, `docker compose run --rm api python -m pipeline.runner --from classify` reprend là où il s'est arrêté.
 - **429 seul** = trop de requêtes : attendez, ou réduisez `CLASSIFY_LIMIT`.
 
 **Vérification :** un plan d'action se génère depuis l'interface.
@@ -242,13 +248,10 @@ Pas de clé AWS : le serveur utilise son rôle IAM. `HASH_SALT` est obligatoire 
 
 ```
 docker compose run --rm api python etl/ingest.py 30
-docker compose run --rm api python -m etl.run_clean
-docker compose run --rm api python -m rag.index          # 1er passage : le guide ADKAR, dont la classification a besoin
-docker compose run --rm api python -m etl.run_classify
-docker compose run --rm api python -m rag.index          # 2e passage : ajoute l'étape ADKAR de chaque verbatim
+docker compose run --rm api python -m pipeline.runner --from clean   # nettoyage, guide ADKAR, classement, Gold, indexation
 ```
 
-Relancer `run_classify` jusqu'à « 0 à classer maintenant », puis relancer `rag.index`, puis `docker compose restart api`.
+Le classement traite 200 textes par lancement : relancer avec `--from classify` jusqu'à « 0 à classer maintenant », puis `docker compose restart api`.
 
 7. **Tâches planifiées :** `chmod +x monitoring/healthcheck.sh`, puis `EDITOR=nano crontab -e` avec :
 

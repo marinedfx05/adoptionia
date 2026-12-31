@@ -83,6 +83,7 @@ Infrastructure : `infra/` (Terraform). Installation du serveur, CRON et dépanna
 | Dossier | Contenu |
 | --- | --- |
 | etl/ | collecte, nettoyage, anonymisation, contrôles Pandera, pipeline |
+| pipeline/ | runner : enchaîne les étapes, s'arrête sur erreur, reprend à une étape (`python -m pipeline.runner --from gold`) |
 | rag/ | embeddings, ChromaDB, classification, plans d'action |
 | api/ | API FastAPI (analyse, statistiques, plans, métriques) |
 | ui/ | interface Streamlit |

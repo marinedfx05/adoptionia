@@ -34,10 +34,16 @@ def index_knowledge(path: str = "knowledge/adkar_guide.md") -> int:
                documents=sections, embeddings=embed(sections))
     return len(sections)
 
-if __name__ == "__main__":
+def main(ctx: dict | None = None) -> dict:
+    """Étape « index » du runner. Renvoie le nombre de verbatims lus et de morceaux indexés."""
     try:
         df = pd.read_parquet(f"s3://{os.environ['S3_BUCKET']}/clean/classified.parquet")
     except FileNotFoundError:                            # rien de classé pour l'instant ; toute autre erreur arrête le script
         df = pd.read_parquet(f"s3://{os.environ['S3_BUCKET']}/clean/verbatims.parquet")
-    print("Morceaux de verbatims indexés :", index_verbatims(df))
+    n_chunks = index_verbatims(df)
+    print("Morceaux de verbatims indexés :", n_chunks)
     print("Sections ADKAR indexées :", index_knowledge())
+    return {"rows_in": len(df), "rows_out": n_chunks}
+
+if __name__ == "__main__":
+    main()
