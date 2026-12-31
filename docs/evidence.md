@@ -19,7 +19,8 @@ Ce fichier relie chaque indicateur du bloc 3 à une preuve vérifiable : le comm
 | 2.1, 2.3, 7.1 `batch_id` et `transform_version` dans Silver (J04) | a29ef7c | `pytest tests/test_transform.py tests/test_schemas.py -v` | lot gardé ou déduit de `_ingested_at`, version `v1` ; ligne sans lot ni version rejetée |
 | 5.1, 5.2 Hash à clé HMAC (J05) | 60a393b | `pytest tests/test_transform.py tests/test_schemas.py -v` | `hash_author` = HMAC-SHA256(`HASH_SALT`), 16 caractères ; pseudo en clair ou ancien code refusé par `clean_schema` ; clé hors du code (`.env`) |
 | 2.1, 4.1 Zone Gold contrôlée (J06) | 23b1450 | `pytest tests/test_gold.py -v` | 9 passed : jointure à gauche, 7 colonnes du contrat, schéma strict, étape inconnue rejetée |
-| 3.2 Runner : DAG explicite, arrêt sur erreur, reprise (J07) | voir PR du J07 | `pytest tests/test_runner.py -v` | 21 passed : `gold` en échec → `score`, `load_sql` et `index` `SKIPPED`, une alerte, code de sortie 1 ; `--from gold` ne recollecte pas ; lancement complet sur S3 à vérifier |
+| 3.2 Runner : DAG explicite, arrêt sur erreur, reprise (J07) | dfe8d4a | `pytest tests/test_runner.py -v` | 21 passed : `gold` en échec → `score`, `load_sql` et `index` `SKIPPED`, une alerte, code de sortie 1 ; `--from gold` ne recollecte pas ; lancement complet sur S3 à vérifier |
+| 3.2, 3.3 Pipeline complet rejoué deux fois (relecture) | voir PR de la relecture | `pytest tests/test_pipeline_complet.py tests/test_classify.py -v` | vraies étapes, S3 et LLM simulés : aucun doublon, Bronze intact, seul le nouveau texte va au LLM, aucun pseudo après Bronze ; une panne du LLM garde les classements déjà faits |
 
 ## Modèle et exploitation
 

@@ -25,7 +25,7 @@
 
 Objectif : choisir les mots-clés pour récupérer, via l'API Algolia de Hacker News, des commentaires où une personne raconte son expérience de l'adoption de l'IA au travail. Ces commentaires seront ensuite classés selon ADKAR.
 
-Détail complet, chiffres et extraits : [`notebooks/explore_hn.ipynb`](notebooks/explore_hn.ipynb).
+Détail complet, chiffres et extraits : [`notebooks/explore_hn.ipynb`](../notebooks/explore_hn.ipynb).
 
 ### Décision
 

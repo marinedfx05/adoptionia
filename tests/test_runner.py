@@ -195,6 +195,7 @@ def test_classify_main_counts_only_new_texts(monkeypatch):
     clean = pd.DataFrame({"verbatim_id": ["hn_1", "hn_2", "hn_3"], "text": "My team does not know how to use AI"})
     old = pd.DataFrame({"verbatim_id": ["hn_1"], "adkar_stage": ["none"], "friction": [False]})
     monkeypatch.setattr(rc.pd, "read_parquet", lambda path: old if path.endswith("classified.parquet") else clean)
+    monkeypatch.setattr(rc, "get_collection", lambda name: SimpleNamespace(count=lambda: 5))
     monkeypatch.setattr(rc, "classify", lambda text: {"adkar_stage": "Desire", "friction": True})
     monkeypatch.setattr(rc, "validate_or_reject", lambda df, schema, layer: df.head(1))     # 1 réponse sur 2 rejetée
     monkeypatch.setattr(rc, "save_parquet", lambda df, key: None)

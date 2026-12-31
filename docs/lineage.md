@@ -24,7 +24,9 @@ S3 gold/verbatims_gold.parquet ← 7 colonnes du contrat, lues par le modèle sc
 ChromaDB data/chroma           ← collections « verbatims » et « adkar_knowledge »
 ```
 
-`python -m etl.rebuild` refait le fichier propre et la base vectorielle depuis la zone brute. Il faut ensuite relancer `etl.run_classify`, puis `rag.index`, pour retrouver les étapes ADKAR.
+`python -m etl.rebuild` refait le fichier propre et la base vectorielle depuis la zone brute. Il faut ensuite lancer `python -m pipeline.runner --from classify` (classement, Gold, puis indexation) pour retrouver les étapes ADKAR.
+
+Chaque nuit, `pipeline/runner.py` enchaîne toutes ces étapes (voir data-contract.md, « Le runner »).
 
 ## Zone brute : S3 raw/hn/
 
@@ -91,7 +93,7 @@ Produite par `etl/gold.py`, contrôlée par `gold_schema` (strict : aucune colon
 | 6 | Parle du travail : un mot de WORK_WORDS (etl/transform.py) en début de mot | « network » ne compte pas, « teams » oui | 447 |
 | 7 | Langue en ou fr | le modèle et le guide sont en anglais/français | 447 |
 
-Tests : `pytest -v` (tests/test_transform.py, 10 tests) vérifie chaque règle.
+Tests : `pytest -v` (tests/test_transform.py) vérifie chaque règle.
 
 ## Base vectorielle : ChromaDB (dossier data/chroma, non versionné)
 

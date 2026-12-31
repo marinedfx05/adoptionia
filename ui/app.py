@@ -81,7 +81,7 @@ if page == "Tableau de bord":
 elif page == "Plan d'action":
     st.title("Générer un plan d'action")
     stage = st.selectbox("Étape ADKAR à travailler", STAGES,format_func=lambda e: f"{e} : {DEFINITIONS[e]}")
-    question = st.text_input("Votre question (facultatif)", "Comment débloquer l'adoption ?")
+    question = st.text_input("Votre question (facultatif)", "Comment débloquer l'adoption ?", max_chars=500)
     if st.button("Générer le plan"):
         with st.spinner("Analyse des verbatims et rédaction du plan (10 à 30 s)..."):
             r, erreur = call_api("POST", "/action-plan", timeout=120,

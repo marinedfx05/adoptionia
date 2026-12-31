@@ -34,6 +34,8 @@ def saved(monkeypatch):
     monkeypatch.setattr(rag.classify, "classify", lambda text: {
         "adkar_stage": "Knowledge", "friction": True, "theme": "manque de formation",
         "sentiment": "negatif", "justification": "test", "prompt_version": "v2"})
+    monkeypatch.setattr(rag.store, "get_collection",              # guide ADKAR déjà indexé
+                        lambda name: type("C", (), {"count": lambda self: 5})())
     monkeypatch.setattr("time.sleep", lambda s: None)
     return written
 

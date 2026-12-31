@@ -13,13 +13,13 @@ Les dossiers S3 actuels sont conservés. Ils reçoivent le nom de zone attendu p
 
 | Zone | Emplacement S3 | Contenu | Écrit par | Statut |
 |---|---|---|---|---|
-| Bronze | `raw/hn/<objectID>.json` | commentaire brut tel que renvoyé par l'API Hacker News, + `_query`, `_ingested_at`, `batch_id`, `run_id` | Alexandre | existe ; `batch_id` et `run_id` à J02 |
-| Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | à J03 (voir plus bas) |
+| Bronze | `raw/hn/<objectID>.json` | commentaire brut tel que renvoyé par l'API Hacker News, + `_query`, `_ingested_at`, `batch_id`, `run_id` | Alexandre | existe ; `batch_id` et `run_id` depuis J02 |
+| Manifeste des lots | `raw/batches/<batch_id>.json` | comptes de la collecte et liste des identifiants du lot | Alexandre | depuis J03 (voir plus bas) |
 | Silver | `clean/verbatims.parquet` | `verbatim_id`, `source`, `text`, `context`, `author_id`, `created_on`, `ingested_on`, `lang`, + `batch_id`, `transform_version` ; recalculé en entier chaque nuit depuis Bronze | Alexandre | existe ; `batch_id` et `transform_version` depuis J04 |
 | Rejets | `rejected/<couche>_<date>.parquet` | lignes invalides + `reject_reason`, `reject_layer`, `rejected_at` | Alexandre | existe |
 | Classements LLM | `clean/classified.parquet` | au moins `verbatim_id` et `adkar_stage` | Alexandre | existe, inchangé |
 | Gold | `gold/verbatims_gold.parquet` | Silver + `adkar_stage` (vide si le LLM n'a pas encore classé le texte) | Alexandre | depuis J06 (`etl/gold.py`) |
-| Modèle | `models/<model_version>/model.joblib` + `models/latest.json` | modèle scikit-learn ; `latest.json` indique la version à utiliser | Marine | à J04 |
+| Modèle | `models/<model_version>/model.joblib` + `models/latest.json` | modèle scikit-learn ; `latest.json` indique la version à utiliser | Marine | depuis J04 (`ml/train.py`) |
 | Résultats | PostgreSQL | tables `predictions` et `alerts_log` | Marine | à J06 |
 
 Bronze n'est jamais modifié une fois écrit : toute information sur un commentaire doit y entrer au moment de la collecte.
@@ -78,7 +78,7 @@ Le modèle lit ces colonnes : `verbatim_id`, `batch_id`, `transform_version`, `t
 
 Gold est produit par `python -m etl.gold` : jointure **à gauche** de Silver et de `adkar_stage` (pris seul dans `clean/classified.parquet`) sur `verbatim_id`. Toutes les lignes de Silver sont gardées ; `adkar_stage` est vide pour un texte que le LLM n'a pas encore classé. Le contrôle `gold_schema` (`etl/schemas.py`) est strict : exactement ces 7 colonnes, sinon rien n'est écrit.
 
-Tant que Gold n'existe pas, le modèle lit `clean/verbatims.parquet` joint à `clean/classified.parquet` sur `verbatim_id`.
+En attendant de passer à Gold, `ml/train.py` lit `clean/verbatims.parquet` joint à `clean/classified.parquet` sur `verbatim_id`.
 
 ## Les tables SQL (PostgreSQL)
 
